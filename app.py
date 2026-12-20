@@ -251,12 +251,12 @@ with tab1:
         mac_res, mac_ms, mac_fb = macenko_cache
         col_img1, col_img2, col_info = st.columns([1.0, 1.0, 1.35])
         with col_img1:
-            st.image(rgb_224, caption="Citra Masukan (Resize 224 × 224 px)", use_container_width=True)
+            st.image(rgb_224, caption="Citra Masukan (Resize 224 × 224 px)", width="stretch")
         with col_img2:
             st.image(
                 mac_res["img"],
                 caption=f"Hasil Macenko v4.1 (224 × 224 px) — {fmt_id(mac_ms, 1)} ms",
-                use_container_width=True,
+                width="stretch",
             )
         with col_info:
             st.subheader("Informasi Citra Uji")
@@ -318,7 +318,7 @@ with tab1:
                 )
 
         fig_probs = charts.plot_scenario_probs(results, true_short=true_label_short)
-        st.pyplot(fig_probs, use_container_width=True)
+        st.pyplot(fig_probs, width="stretch")
 
         # Tabel ringkas
         table_rows = []
@@ -338,7 +338,7 @@ with tab1:
             if true_label_short is not None:
                 row["Status"] = "Benar" if r["pred_short"] == true_label_short else "Salah"
             table_rows.append(row)
-        st.dataframe(pd.DataFrame(table_rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(table_rows), width="stretch", hide_index=True)
 
         # Interpretasi otomatis untuk membantu demo sidang
         r_map = {r["scenario"]: r for r in results}
@@ -377,7 +377,7 @@ with tab1:
                     }
                     for k, v in sorted(manifest.items())
                 ]
-                st.dataframe(pd.DataFrame(rows_m), use_container_width=True, hide_index=True)
+                st.dataframe(pd.DataFrame(rows_m), width="stretch", hide_index=True)
 
 # ================= TAB 2 =================
 with tab2:
@@ -393,11 +393,11 @@ with tab2:
             "lalu merekonstruksinya ke matriks referensi warna *source* **LC25000** (`I₀ = 240`)."
         )
         c1, c2, c3, c4, c5 = st.columns(5)
-        c1.image(rgb_224, caption="1. Citra Asli\n(224 × 224)", use_container_width=True)
-        c2.image(mask_overlay, caption="2. Masker Jaringan\n(Toska = Latar)", use_container_width=True)
-        c3.image(mac_res["img_H"], caption="3. Kanal Hematoxylin\n(Inti Sel / H)", use_container_width=True)
-        c4.image(mac_res["img_E"], caption="4. Kanal Eosin\n(Sitoplasma / E)", use_container_width=True)
-        c5.image(mac_res["img"], caption="5. Hasil Normalisasi\n(Referensi LC25000)", use_container_width=True)
+        c1.image(rgb_224, caption="1. Citra Asli\n(224 × 224)", width="stretch")
+        c2.image(mask_overlay, caption="2. Masker Jaringan\n(Toska = Latar)", width="stretch")
+        c3.image(mac_res["img_H"], caption="3. Kanal Hematoxylin\n(Inti Sel / H)", width="stretch")
+        c4.image(mac_res["img_E"], caption="4. Kanal Eosin\n(Sitoplasma / E)", width="stretch")
+        c5.image(mac_res["img"], caption="5. Hasil Normalisasi\n(Referensi LC25000)", width="stretch")
 
         st.divider()
         m1, m2, m3, m4 = st.columns(4)
@@ -433,17 +433,17 @@ with tab3:
     k3.metric("Efek Utama DANN", "+0,255", "p Holm = 0,0014*")
     k4.metric("Macro-F1 Terbaik (E6 / E3)", "0,543 / 0,538", "Tidak beda signifikan")
 
-    st.pyplot(charts.plot_source_vs_target(df_src, df_tgt), use_container_width=True)
-    st.dataframe(df_main, use_container_width=True, hide_index=True)
+    st.pyplot(charts.plot_source_vs_target(df_src, df_tgt), width="stretch")
+    st.dataframe(df_main, width="stretch", hide_index=True)
 
     c_l, c_r = st.columns(2)
     with c_l:
-        st.pyplot(charts.plot_factorial_effects(df_tgt), use_container_width=True)
+        st.pyplot(charts.plot_factorial_effects(df_tgt), width="stretch")
     with c_r:
-        st.pyplot(charts.plot_confusion_e1_e3(df_cm), use_container_width=True)
+        st.pyplot(charts.plot_confusion_e1_e3(df_cm), width="stretch")
 
     st.markdown("#### Uji Ketahanan Perbesaran (20× vs 40× pada LungHist700)")
-    st.pyplot(charts.plot_magnification(df_mag), use_container_width=True)
+    st.pyplot(charts.plot_magnification(df_mag), width="stretch")
 
     st.markdown("#### Ringkasan Efisiensi Komputasi (GPU NVIDIA L4 — Data Resmi Bab IV)")
     eff_show = df_eff[
@@ -470,13 +470,13 @@ with tab3:
         "Durasi Latih/Run (s)",
         "VRAM Latih (MB)",
     ]
-    st.dataframe(eff_show, use_container_width=True, hide_index=True)
+    st.dataframe(eff_show, width="stretch", hide_index=True)
 
     with st.expander("Lihat Tabel Uji Bootstrap Klaster Pasien (B = 10.000, Koreksi Holm)", expanded=False):
         st.markdown("**Keluarga 1 — Kontras terhadap Baseline E1 (Macro-F1)**")
-        st.dataframe(df_f1[df_f1["metric"] == "macro_f1"], use_container_width=True, hide_index=True)
+        st.dataframe(df_f1[df_f1["metric"] == "macro_f1"], width="stretch", hide_index=True)
         st.markdown("**Keluarga 2 — Efek Utama & Interaksi Faktorial (Macro-F1)**")
-        st.dataframe(df_f2[df_f2["metric"] == "macro_f1"], use_container_width=True, hide_index=True)
+        st.dataframe(df_f2[df_f2["metric"] == "macro_f1"], width="stretch", hide_index=True)
 
 # ================= TAB 4 =================
 with tab4:
@@ -484,9 +484,9 @@ with tab4:
     alur_png = DOCS_DIR / "alur_sistem_streamlit.png"
     wf_png = DOCS_DIR / "wireframe_tampilan_aplikasi.png"
     if alur_png.is_file():
-        st.image(str(alur_png), caption="Gambar 1. Diagram Alur Proses End-to-End Aplikasi Streamlit", use_container_width=True)
+        st.image(str(alur_png), caption="Gambar 1. Diagram Alur Proses End-to-End Aplikasi Streamlit", width="stretch")
     if wf_png.is_file():
-        st.image(str(wf_png), caption="Gambar 2. Peta Antarmuka (UI Blueprint) 4 Tab Aplikasi Web", use_container_width=True)
+        st.image(str(wf_png), caption="Gambar 2. Peta Antarmuka (UI Blueprint) 4 Tab Aplikasi Web", width="stretch")
 
     st.markdown(
         """
