@@ -127,7 +127,7 @@ st.markdown(
     <div class="hero-box">
         <h2>Generalisasi Lintas Domain MobileViT-XS pada Histopatologi Kanker Paru</h2>
         <p>Prototipe Evaluasi Normalisasi Stain (Macenko v4.1), Augmentasi Stain (HED-light), dan DANN (Skenario E1–E8) &nbsp;|&nbsp;
-        Dylan Akhtarreza (230441100027) — S1 Sistem Informasi, Universitas Trunojoyo Madura</p>
+        Dylan Akhtarreza (230441100027) — S1 Sistem Informasi, Universitas Trunodjoyo Madura</p>
     </div>
     """,
     unsafe_allow_html=True,

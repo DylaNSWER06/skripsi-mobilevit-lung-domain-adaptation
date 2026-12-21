@@ -2,7 +2,7 @@
 
 Aplikasi web interaktif pendamping skripsi:
 **"Generalisasi Lintas Domain MobileViT-XS pada Histopatologi Kanker Paru: Normalisasi, Augmentasi Stain, dan DANN"**
-— Dylan Akhtarreza (`230441100027`), S1 Sistem Informasi, Universitas Trunojoyo Madura (2026).
+— Dylan Akhtarreza (`230441100027`), S1 Sistem Informasi, Universitas Trunodjoyo Madura (2026).
 
 > **Catatan Akademik:** Prototipe ini digunakan untuk demonstrasi evaluasi lintas domain (`LC25000 → LungHist700`), **bukan alat diagnosis klinis**. Kinerja *target inductive* terbaik adalah Macro-F1 `0,543` (`E6`) dan `0,538` (`E3`), yang tidak berbeda signifikan satu sama lain.
 
