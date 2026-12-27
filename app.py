@@ -33,6 +33,29 @@ SAMPLES_DIR = APP_DIR / "sample_images"
 DATA_DIR = APP_DIR / "data"
 DOCS_DIR = APP_DIR / "docs_alur"
 
+CLASS_DESC_ID = {
+    "ACA": "Adenocarcinoma — jenis kanker paru yang berasal dari sel kelenjar penghasil lendir.",
+    "SCC": "Squamous Cell Carcinoma — jenis kanker paru yang berasal dari sel skuamosa saluran napas.",
+    "Normal": "Jaringan Paru Normal — jaringan paru sehat/jinak tanpa tanda keganasan.",
+}
+
+CLASS_BADGE_BG = {
+    "ACA": ("#FEF2F2", "#DC2626", "#FECACA"),
+    "SCC": ("#FFFBEB", "#D97706", "#FDE68A"),
+    "Normal": ("#ECFDF5", "#059669", "#A7F3D0"),
+}
+
+SCENARIO_PLAIN_DESC = {
+    "E1": "Model dasar tanpa adaptasi warna maupun domain.",
+    "E2": "Menyamakan warna H&E menggunakan Macenko v4.1.",
+    "E3": "Melatih fitur tahan beda domain lewat DANN.",
+    "E4": "Gabungan normalisasi warna Macenko + DANN.",
+    "E5": "Variasi warna acak (HED-light) saat pelatihan.",
+    "E6": "Gabungan variasi warna HED-light + DANN (F1 tertinggi).",
+    "E7": "Gabungan normalisasi Macenko + variasi HED-light.",
+    "E8": "Semua teknik aktif bersamaan (Macenko + HED + DANN).",
+}
+
 st.set_page_config(
     page_title="MobileViT-XS Histopatologi Kanker Paru (E1–E8)",
     page_icon="🔬",
@@ -40,56 +63,423 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# CSS ringkas dan bersih
+# ---------------------------------------------------------------------------
+# CUSTOM CSS MODERN & INFORMATIF
+# ---------------------------------------------------------------------------
 st.markdown(
     """
     <style>
+    /* Tata letak global */
+    .block-container {
+        padding-top: 1.25rem;
+        padding-bottom: 2.5rem;
+        max-width: 1320px;
+    }
+
+    /* Hero Banner */
     .hero-box {
-        background: linear-gradient(135deg, #1B4F72 0%, #2471A3 100%);
-        padding: 1.15rem 1.45rem;
-        border-radius: 10px;
+        background: linear-gradient(135deg, #0B2545 0%, #0F4C81 58%, #0D9488 100%);
+        padding: 1.45rem 1.75rem;
+        border-radius: 14px;
         color: #FFFFFF;
         margin-bottom: 0.9rem;
+        box-shadow: 0 8px 24px rgba(11, 37, 69, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.12);
     }
-    .hero-box h2 {
-        margin: 0 0 0.25rem 0;
-        color: #FFFFFF;
-        font-size: 1.45rem;
+    .hero-kicker {
+        display: inline-block;
+        font-size: 0.75rem;
         font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        background: rgba(255, 255, 255, 0.16);
+        color: #E0F2FE;
+        padding: 0.22rem 0.65rem;
+        border-radius: 999px;
+        margin-bottom: 0.55rem;
+    }
+    .hero-box h1 {
+        margin: 0 0 0.35rem 0;
+        color: #FFFFFF;
+        font-size: 1.55rem;
+        font-weight: 800;
+        line-height: 1.25;
     }
     .hero-box p {
-        margin: 0;
-        color: #EBF5FB;
+        margin: 0 0 0.75rem 0;
+        color: #E2E8F0;
         font-size: 0.92rem;
+        line-height: 1.45;
     }
+    .hero-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+    }
+    .hero-pill {
+        background: rgba(15, 23, 42, 0.28);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        color: #F8FAFC;
+        padding: 0.22rem 0.65rem;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 600;
+    }
+
+    /* Banner Disclaimer Akademik */
+    .disclaimer-strip {
+        background: #FFFBEB;
+        border: 1px solid #FDE68A;
+        border-left: 5px solid #D97706;
+        border-radius: 10px;
+        padding: 0.7rem 1rem;
+        color: #78350F;
+        font-size: 0.87rem;
+        line-height: 1.45;
+        margin-bottom: 0.85rem;
+    }
+
+    /* Strip 3 Langkah Cepat */
+    .steps-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.75rem;
+        margin-bottom: 0.8rem;
+    }
+    .step-item {
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 10px;
+        padding: 0.7rem 0.9rem;
+        display: flex;
+        align-items: flex-start;
+        gap: 0.65rem;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .step-num {
+        flex-shrink: 0;
+        width: 26px;
+        height: 26px;
+        border-radius: 999px;
+        background: #0F4C81;
+        color: #FFFFFF;
+        font-weight: 800;
+        font-size: 0.82rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-top: 0.08rem;
+    }
+    .step-title {
+        font-weight: 700;
+        font-size: 0.86rem;
+        color: #0F172A;
+        margin-bottom: 0.12rem;
+    }
+    .step-desc {
+        font-size: 0.79rem;
+        color: #475569;
+        line-height: 1.35;
+    }
+
+    /* Kartu Umum */
+    .ui-card {
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 12px;
+        padding: 1rem 1.1rem;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+        margin-bottom: 0.75rem;
+    }
+    .ui-card-title {
+        font-size: 0.95rem;
+        font-weight: 700;
+        color: #0F4C81;
+        margin-bottom: 0.55rem;
+    }
+
+    /* Badge Ground Truth & Domain */
+    .gt-badge {
+        display: inline-block;
+        padding: 0.28rem 0.75rem;
+        border-radius: 999px;
+        font-weight: 800;
+        font-size: 0.88rem;
+        margin-bottom: 0.35rem;
+    }
+    .meta-row {
+        display: flex;
+        justify-content: space-between;
+        padding: 0.34rem 0;
+        border-bottom: 1px dashed #E2E8F0;
+        font-size: 0.84rem;
+    }
+    .meta-row:last-child {
+        border-bottom: none;
+    }
+    .meta-key {
+        color: #64748B;
+        font-weight: 600;
+    }
+    .meta-val {
+        color: #0F172A;
+        font-weight: 600;
+        text-align: right;
+    }
+
+    /* Ringkasan Cepat Prediksi (Verdict Banner) */
+    .verdict-box {
+        background: linear-gradient(90deg, #F0F9FF 0%, #FFFFFF 100%);
+        border: 1px solid #BAE6FD;
+        border-left: 5px solid #0284C7;
+        border-radius: 11px;
+        padding: 0.85rem 1.1rem;
+        margin: 0.6rem 0 1rem 0;
+        color: #0F172A;
+        font-size: 0.9rem;
+        line-height: 1.5;
+    }
+
+    /* Kartu Prediksi per Skenario */
     .pred-card {
-        border: 1px solid #D5DBDB;
-        border-top: 4px solid #1B4F72;
-        border-radius: 8px;
-        padding: 0.7rem 0.85rem;
-        background-color: #FFFFFF;
-        margin-bottom: 0.5rem;
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-top: 4px solid #0F4C81;
+        border-radius: 12px;
+        padding: 0.85rem 0.95rem;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+        margin-bottom: 0.85rem;
+        height: 100%;
     }
     .pred-card-good {
-        border-top: 4px solid #1E8449;
+        border-top: 4px solid #059669;
+        background: linear-gradient(180deg, #F0FDF4 0%, #FFFFFF 28%);
     }
     .pred-card-warn {
-        border-top: 4px solid #C0392B;
+        border-top: 4px solid #E11D48;
+        background: linear-gradient(180deg, #FFF1F2 0%, #FFFFFF 28%);
     }
-    .pred-card .sc-title {
-        font-size: 0.82rem;
+    .pred-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 0.3rem;
+    }
+    .pred-code {
+        font-size: 0.95rem;
+        font-weight: 800;
+        color: #0F172A;
+    }
+    .status-pill {
+        font-size: 0.72rem;
+        font-weight: 800;
+        padding: 0.16rem 0.52rem;
+        border-radius: 999px;
+        letter-spacing: 0.02em;
+    }
+    .status-ok {
+        background: #DCFCE7;
+        color: #166534;
+        border: 1px solid #86EFAC;
+    }
+    .status-bad {
+        background: #FFE4E6;
+        color: #9F1239;
+        border: 1px solid #FDA4AF;
+    }
+    .status-neutral {
+        background: #E0F2FE;
+        color: #075985;
+        border: 1px solid #7DD3FC;
+    }
+    .pred-subtitle {
+        font-size: 0.77rem;
+        color: #475569;
+        margin-bottom: 0.45rem;
+        min-height: 2.05rem;
+        line-height: 1.3;
+    }
+    .chip-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.28rem;
+        margin-bottom: 0.55rem;
+    }
+    .chip {
+        font-size: 0.69rem;
         font-weight: 700;
-        color: #566573;
+        padding: 0.12rem 0.44rem;
+        border-radius: 6px;
+    }
+    .chip-dann {
+        background: #DBEAFE;
+        color: #1E40AF;
+    }
+    .chip-sn {
+        background: #F3E8FF;
+        color: #6B21A8;
+    }
+    .chip-sa {
+        background: #FEF3C7;
+        color: #92400E;
+    }
+    .chip-base {
+        background: #F1F5F9;
+        color: #475569;
+    }
+    .pred-main {
+        font-size: 1.28rem;
+        font-weight: 800;
+        line-height: 1.2;
+        margin-bottom: 0.5rem;
+    }
+    .prob-row {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        margin-bottom: 0.24rem;
+        font-size: 0.75rem;
+    }
+    .prob-lbl {
+        width: 46px;
+        font-weight: 700;
+        color: #334155;
+    }
+    .prob-track {
+        flex: 1;
+        height: 7px;
+        background: #E2E8F0;
+        border-radius: 999px;
+        overflow: hidden;
+    }
+    .prob-fill {
+        height: 100%;
+        border-radius: 999px;
+    }
+    .prob-pct {
+        width: 42px;
+        text-align: right;
+        font-weight: 600;
+        color: #475569;
+    }
+    .pred-footer {
+        margin-top: 0.5rem;
+        padding-top: 0.42rem;
+        border-top: 1px solid #F1F5F9;
+        font-size: 0.73rem;
+        color: #64748B;
+        display: flex;
+        justify-content: space-between;
+    }
+
+    /* KPI Card Dasbor */
+    .kpi-card {
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-left: 4px solid #0F4C81;
+        border-radius: 12px;
+        padding: 0.9rem 1rem;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+        margin-bottom: 0.65rem;
+    }
+    .kpi-label {
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #64748B;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+    }
+    .kpi-value {
+        font-size: 1.48rem;
+        font-weight: 800;
+        color: #0F172A;
+        margin: 0.18rem 0;
+    }
+    .kpi-sub {
+        font-size: 0.8rem;
+        color: #475569;
+    }
+
+    /* Pipeline Step Card (Tab 2) */
+    .pipe-badge {
+        display: inline-block;
+        background: #0F4C81;
+        color: #FFFFFF;
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 0.14rem 0.5rem;
+        border-radius: 999px;
+        margin-bottom: 0.35rem;
+    }
+    .pipe-title {
+        font-size: 0.86rem;
+        font-weight: 700;
+        color: #0F172A;
         margin-bottom: 0.2rem;
     }
-    .pred-card .sc-pred {
-        font-size: 1.15rem;
-        font-weight: 700;
-        margin-bottom: 0.1rem;
-    }
-    .pred-card .sc-meta {
+    .pipe-desc {
         font-size: 0.78rem;
-        color: #5D6D7E;
+        color: #475569;
+        line-height: 1.35;
+        margin-top: 0.35rem;
+    }
+
+    /* Caption panduan baca grafik */
+    .chart-guide {
+        background: #F8FAFC;
+        border: 1px solid #E2E8F0;
+        border-radius: 8px;
+        padding: 0.55rem 0.85rem;
+        font-size: 0.82rem;
+        color: #334155;
+        margin-top: 0.35rem;
+        margin-bottom: 0.9rem;
+    }
+
+    /* Kartu Glosarium & Batasan */
+    .gloss-card {
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 10px;
+        padding: 0.8rem 0.95rem;
+        margin-bottom: 0.65rem;
+        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
+    }
+    .gloss-term {
+        font-weight: 800;
+        font-size: 0.88rem;
+        color: #0F4C81;
+        margin-bottom: 0.2rem;
+    }
+    .gloss-def {
+        font-size: 0.82rem;
+        color: #334155;
+        line-height: 1.45;
+    }
+
+    /* Tabs lebih modern */
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 0.4rem;
+        background: #EEF2F6;
+        padding: 0.35rem;
+        border-radius: 12px;
+    }
+    .stTabs [data-baseweb="tab"] {
+        border-radius: 9px;
+        padding: 0.5rem 1rem;
+        font-weight: 600;
+        color: #334155;
+    }
+    .stTabs [aria-selected="true"] {
+        background: #FFFFFF !important;
+        color: #0F4C81 !important;
+        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+    }
+
+    @media (max-width: 900px) {
+        .steps-grid {
+            grid-template-columns: 1fr;
+        }
     }
     </style>
     """,
@@ -119,35 +509,138 @@ def fmt_id(val: float, digits: int = 3) -> str:
     return f"{val:.{digits}f}".replace(".", ",")
 
 
+def render_class_badge(class_short: str, prefix: str = "") -> str:
+    bg, fg, bd = CLASS_BADGE_BG.get(class_short, ("#F1F5F9", "#0F172A", "#CBD5E1"))
+    text = f"{prefix}{class_short}" if prefix else class_short
+    return (
+        f'<span class="gt-badge" style="background:{bg};color:{fg};border:1px solid {bd};">'
+        f"{text}</span>"
+    )
+
+
+def render_feature_chips(sn: bool, sa: bool, dann: bool) -> str:
+    chips = []
+    if dann:
+        chips.append('<span class="chip chip-dann">DANN</span>')
+    if sn:
+        chips.append('<span class="chip chip-sn">Macenko SN</span>')
+    if sa:
+        chips.append('<span class="chip chip-sa">HED-light SA</span>')
+    if not chips:
+        chips.append('<span class="chip chip-base">Tanpa Adaptasi (Baseline)</span>')
+    return '<div class="chip-row">' + "".join(chips) + "</div>"
+
+
 # ---------------------------------------------------------------------------
-# HEADER UTAMA
+# HEADER UTAMA + PANDUAN CEPAT
 # ---------------------------------------------------------------------------
 st.markdown(
     """
     <div class="hero-box">
-        <h2>Generalisasi Lintas Domain MobileViT-XS pada Histopatologi Kanker Paru</h2>
-        <p>Prototipe Evaluasi Normalisasi Stain (Macenko v4.1), Augmentasi Stain (HED-light), dan DANN (Skenario E1–E8) &nbsp;|&nbsp;
-        Dylan Akhtarreza (230441100027) — S1 Sistem Informasi, Universitas Trunodjoyo Madura</p>
+        <div class="hero-kicker">🔬 Prototipe Penelitian Skripsi • Deep Learning Histopatologi</div>
+        <h1>Generalisasi Lintas Domain MobileViT-XS pada Kanker Paru</h1>
+        <p>
+            Simulasi interaktif untuk menguji seberapa baik model AI mengenali citra jaringan paru dari
+            <strong>laboratorium/rumah sakit baru</strong> (<em>LC25000 → LungHist700</em>) menggunakan
+            Normalisasi Warna <strong>Macenko</strong>, Augmentasi <strong>HED-light</strong>, dan Adaptasi Domain <strong>DANN</strong>.
+        </p>
+        <div class="hero-pills">
+            <span class="hero-pill">Arsitektur: MobileViT-XS</span>
+            <span class="hero-pill">3 Kelas: ACA • SCC • Normal</span>
+            <span class="hero-pill">8 Skenario Faktorial (E1–E8)</span>
+            <span class="hero-pill">240 Run Eksperimen V3</span>
+            <span class="hero-pill">Dylan Akhtarreza (230441100027) — UTM</span>
+        </div>
     </div>
     """,
     unsafe_allow_html=True,
 )
 
-st.info(
-    "**Disclaimer Akademik:** Aplikasi ini merupakan **prototipe penelitian** untuk mengevaluasi perpindahan domain "
-    "(*Source* **LC25000** → *Target* **LungHist700**). Kinerja *target inductive* terbaik adalah Macro-F1 **0,543** "
-    "(E6, tidak berbeda signifikan dari E3: **0,538**), sehingga **bukan alat diagnosis klinis**."
+st.markdown(
+    """
+    <div class="disclaimer-strip">
+        <strong>⚠️ Catatan Akademik:</strong> Aplikasi ini adalah <strong>prototipe penelitian</strong>,
+        <strong>bukan alat diagnosis medis</strong>. Pada uji lintas domain (<em>LungHist700</em>), skor Macro-F1 terbaik adalah
+        <strong>0,543 (E6)</strong> / <strong>0,538 (E3)</strong> — menunjukkan kemajuan signifikan dibanding baseline (<strong>0,249</strong>),
+        namun belum layak untuk penggunaan klinis.
+    </div>
+    """,
+    unsafe_allow_html=True,
 )
+
+st.markdown(
+    """
+    <div class="steps-grid">
+        <div class="step-item">
+            <div class="step-num">1</div>
+            <div>
+                <div class="step-title">Pilih Citra di Sidebar Kiri</div>
+                <div class="step-desc">Gunakan sampel uji bawaan (<strong>Target LungHist700</strong> untuk uji lintas domain) atau unggah foto mikroskop H&amp;E sendiri.</div>
+            </div>
+        </div>
+        <div class="step-item">
+            <div class="step-num">2</div>
+            <div>
+                <div class="step-title">Bandingkan Model (E1–E8)</div>
+                <div class="step-desc">Lihat langsung perbedaan prediksi antara model biasa (<strong>E1</strong>) dengan model adaptasi domain (<strong>E3 / E6</strong>).</div>
+            </div>
+        </div>
+        <div class="step-item">
+            <div class="step-num">3</div>
+            <div>
+                <div class="step-title">Eksplorasi Warna &amp; Dasbor</div>
+                <div class="step-desc">Buka <strong>Tab 2</strong> untuk bedah pewarnaan Macenko, <strong>Tab 3</strong> untuk hasil 240 run, dan <strong>Tab 4</strong> untuk glosarium.</div>
+            </div>
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+with st.expander("💡 Baru pertama kali melihat aplikasi ini? Klik untuk penjelasan singkat (30 detik)", expanded=False):
+    g1, g2, g3 = st.columns(3)
+    with g1:
+        st.markdown(
+            """
+            **Apa masalah yang diteliti?**
+            Model AI yang dilatih pada foto jaringan paru dari satu dataset (**Source: LC25000**) sering gagal total
+            saat diuji pada foto dari rumah sakit/pemindai berbeda (**Target: LungHist700**). Masalah ini disebut
+            ***Domain Shift***.
+            """
+        )
+    with g2:
+        st.markdown(
+            """
+            **Apa arti 3 kelas prediksi?**
+            - **ACA** (*Adenocarcinoma*): Kanker paru sel kelenjar.
+            - **SCC** (*Squamous Cell Carcinoma*): Kanker paru sel skuamosa.
+            - **Normal**: Jaringan paru sehat (jinak).
+            """
+        )
+    with g3:
+        st.markdown(
+            """
+            **Apa arti E1–E8, SN, SA, dan DANN?**
+            - **SN** (*Macenko*): Menyamakan warna ungu-merah muda citra.
+            - **SA** (*HED-light*): Mengacak variasi warna saat latihan.
+            - **DANN**: Melatih AI agar fokus ke bentuk jaringan, bukan asal lab.
+            - **E1–E8**: 8 kombinasi uji dari ketiga metode tersebut.
+            """
+        )
 
 # ---------------------------------------------------------------------------
 # SIDEBAR KONTROL
 # ---------------------------------------------------------------------------
 with st.sidebar:
-    st.header("Pengaturan Uji")
+    st.markdown("### 🎛️ Panel Kontrol Uji")
+    st.caption("Atur citra uji dan skenario model yang ingin dibandingkan.")
+
+    st.markdown("#### Langkah 1 — Pilih Citra Uji")
     source_mode = st.radio(
         "Sumber Citra Histopatologi",
         ["Galeri Sampel Uji Bawaan", "Unggah Citra H&E Mandiri"],
         index=0,
+        help="Pilih 'Galeri Sampel Uji Bawaan' untuk langsung melihat perbandingan dengan jawaban asli (Ground Truth).",
     )
 
     selected_sample = None
@@ -158,25 +651,43 @@ with st.sidebar:
         samples = get_sample_manifest()
         if samples:
             domain_filter = st.selectbox(
-                "Filter Domain",
-                ["Target — LungHist700 (Uji Lintas Domain)", "Source — LC25000 (In-Domain)"],
+                "Pilih Domain Dataset",
+                [
+                    "Target — LungHist700 (Uji Lintas Domain)",
+                    "Source — LC25000 (Uji In-Domain)",
+                ],
                 index=0,
+                help=(
+                    "Target (LungHist700) = citra dari laboratorium berbeda (di sinilah efek Domain Shift terlihat jelas). "
+                    "Source (LC25000) = citra dari dataset asal pelatihan."
+                ),
             )
             dom_key = "target" if domain_filter.startswith("Target") else "source"
             filtered = [s for s in samples if s["domain"] == dom_key]
             choice_idx = st.selectbox(
-                "Pilih Citra Uji",
+                "Pilih Sampel Citra",
                 range(len(filtered)),
                 format_func=lambda i: filtered[i]["display_label"],
+                help="Setiap sampel target menyertakan catatan perilaku model E1 vs E3 untuk memudahkan eksplorasi.",
             )
             selected_sample = filtered[choice_idx]
             img_path = APP_DIR / selected_sample["rel_path"]
             pil_input = Image.open(img_path).convert("RGB")
             true_label_short = selected_sample["class_short"]
-            st.caption(
-                f"**Berkas:** `{selected_sample['filename']}`  \n"
-                f"**Perbesaran:** `{selected_sample['resolution']}`  \n"
-                f"**Label Sebenarnya:** **{true_label_short}**"
+
+            st.markdown(
+                f"""
+                <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:10px;padding:0.65rem 0.75rem;margin-top:0.35rem;">
+                    <div style="font-size:0.74rem;font-weight:700;color:#64748B;margin-bottom:0.25rem;">JAWABAN SEBENARNYA (GROUND TRUTH)</div>
+                    {render_class_badge(true_label_short, "Label Asli: ")}
+                    <div style="font-size:0.78rem;color:#334155;line-height:1.35;">
+                        <strong>Berkas:</strong> <code>{selected_sample['filename']}</code><br/>
+                        <strong>Perbesaran:</strong> {selected_sample['resolution']}<br/>
+                        <strong>Info:</strong> {selected_sample['patient_info']}
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
             )
         else:
             st.warning("Galeri sampel belum tersedia. Silakan unggah citra mandiri.")
@@ -184,19 +695,23 @@ with st.sidebar:
         uploaded = st.file_uploader(
             "Unggah citra histopatologi H&E (.jpg/.jpeg/.png)",
             type=["jpg", "jpeg", "png"],
+            help="Citra akan otomatis diubah ukurannya ke 224×224 piksel RGB.",
         )
         if uploaded is not None:
             pil_input = Image.open(uploaded).convert("RGB")
+            st.success("Citra berhasil dimuat! Lihat hasil prediksi di Tab 1.")
 
     st.divider()
+    st.markdown("#### Langkah 2 — Pilih Skenario Model")
     preset = st.radio(
-        "Skenario Model yang Dibandingkan",
+        "Kelompok Model",
         [
             "Fokus Temuan Utama (E1, E2, E3, E6)",
             "Semua 8 Skenario Faktorial (E1–E8)",
             "Pilih Manual",
         ],
         index=0,
+        help="Fokus Temuan Utama membandingkan Baseline (E1), Macenko (E2), DANN (E3), dan Terbaik (E6).",
     )
     if preset.startswith("Fokus"):
         active_scenarios = list(DEFAULT_FOCUS_SCENARIOS)
@@ -214,14 +729,20 @@ with st.sidebar:
             st.warning("Minimal pilih 1 skenario; menampilkan E1 dan E3.")
 
     st.divider()
-    with st.expander("Legenda Skenario E1–E8", expanded=False):
+    with st.expander("📖 Kamus Cepat Skenario (E1–E8)", expanded=False):
         for sc in ALL_SCENARIOS:
             inf = SCENARIO_INFO[sc]
-            st.markdown(f"**{sc}** — {inf['short']} *(F1 Target: {fmt_id(inf['tgt_f1'])})*")
+            star = " ⭐" if sc in ("E3", "E6") else ""
+            st.markdown(
+                f"**{sc}{star}** — *{inf['short']}*  \n"
+                f"<span style='font-size:0.78rem;color:#475569;'>{SCENARIO_PLAIN_DESC[sc]} "
+                f"(F1 Target: **{fmt_id(inf['tgt_f1'])}**)</span>",
+                unsafe_allow_html=True,
+            )
 
     manifest = load_models_manifest(MODELS_DIR)
     if manifest:
-        st.caption(f"Bobot aktif: `{len(manifest)}` skenario representatif V3 (`eval()` CPU).")
+        st.caption(f"⚙️ Status: `{len(manifest)}` bobot checkpoint V3 siap (`eval()` CPU).")
 
 # ---------------------------------------------------------------------------
 # SIAPKAN PREPROSES & INFERENSI SEKALI (EFISIEN DENGAN CACHE)
@@ -236,45 +757,89 @@ if rgb_224 is not None:
 # ---------------------------------------------------------------------------
 tab1, tab2, tab3, tab4 = st.tabs(
     [
-        "1. Simulasi & Perbandingan (E1–E8)",
-        "2. Bedah Visual Macenko H&E",
-        "3. Dasbor Hasil Skripsi (240 Run)",
-        "4. Alur Sistem & Batasan",
+        "🔬 1. Simulasi & Perbandingan (E1–E8)",
+        "🎨 2. Bedah Warna Macenko H&E",
+        "📊 3. Dasbor Hasil Skripsi (240 Run)",
+        "🧭 4. Panduan, Alur & Batasan",
     ]
 )
 
 # ================= TAB 1 =================
 with tab1:
     if rgb_224 is None:
-        st.warning("Silakan pilih citra dari Galeri di sidebar atau unggah berkas citra H&E terlebih dahulu.")
+        st.info("👈 Silakan pilih citra dari **Galeri Sampel** di sidebar kiri atau unggah citra H&E Anda untuk memulai simulasi.")
     else:
         mac_res, mac_ms, mac_fb = macenko_cache
-        col_img1, col_img2, col_info = st.columns([1.0, 1.0, 1.35])
+
+        st.markdown("### 1. Pratinjau Citra Uji & Normalisasi Warna")
+        col_img1, col_img2, col_info = st.columns([1.0, 1.0, 1.35], gap="medium")
+
         with col_img1:
-            st.image(rgb_224, caption="Citra Masukan (Resize 224 × 224 px)", width="stretch")
-        with col_img2:
-            st.image(
-                mac_res["img"],
-                caption=f"Hasil Macenko v4.1 (224 × 224 px) — {fmt_id(mac_ms, 1)} ms",
-                width="stretch",
+            st.image(rgb_224, width="stretch")
+            st.markdown(
+                """
+                <div style="text-align:center;font-size:0.82rem;color:#334155;margin-top:-0.4rem;">
+                    <strong>Citra Asli (224 × 224 px)</strong><br/>
+                    <span style="color:#64748B;">Dipakai oleh model <em>tanpa</em> Macenko (E1, E3, E5, E6)</span>
+                </div>
+                """,
+                unsafe_allow_html=True,
             )
+
+        with col_img2:
+            st.image(mac_res["img"], width="stretch")
+            st.markdown(
+                f"""
+                <div style="text-align:center;font-size:0.82rem;color:#334155;margin-top:-0.4rem;">
+                    <strong>Hasil Macenko v4.1 ({fmt_id(mac_ms, 1)} ms)</strong><br/>
+                    <span style="color:#64748B;">Dipakai oleh model <em>dengan</em> Macenko (E2, E4, E7, E8)</span>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
         with col_info:
-            st.subheader("Informasi Citra Uji")
             if selected_sample is not None:
+                dom_label = (
+                    "Target — Uji Lintas Domain"
+                    if selected_sample["domain"] == "target"
+                    else "Source — Uji In-Domain"
+                )
+                gt_desc = CLASS_DESC_ID.get(true_label_short, "")
                 st.markdown(
-                    f"- **Domain:** `{selected_sample['domain'].upper()}` ({selected_sample['dataset']})\n"
-                    f"- **Nama Berkas:** `{selected_sample['filename']}`\n"
-                    f"- **Perbesaran:** `{selected_sample['resolution']}`\n"
-                    f"- **Pasien / Grup:** `{selected_sample['patient_info']}`\n"
-                    f"- **Label Sebenarnya (*Ground Truth*):** **{selected_sample['class_full']}**"
+                    f"""
+                    <div class="ui-card">
+                        <div class="ui-card-title">📋 Identitas Citra Uji</div>
+                        {render_class_badge(selected_sample['class_full'], "Ground Truth: ")}
+                        <div style="font-size:0.81rem;color:#475569;margin-bottom:0.6rem;line-height:1.4;">
+                            {gt_desc}
+                        </div>
+                        <div class="meta-row"><span class="meta-key">Mode Uji</span><span class="meta-val">{dom_label}</span></div>
+                        <div class="meta-row"><span class="meta-key">Dataset</span><span class="meta-val">{selected_sample['dataset']}</span></div>
+                        <div class="meta-row"><span class="meta-key">Berkas</span><span class="meta-val"><code>{selected_sample['filename']}</code></span></div>
+                        <div class="meta-row"><span class="meta-key">Perbesaran</span><span class="meta-val">{selected_sample['resolution']}</span></div>
+                        <div class="meta-row"><span class="meta-key">Pasien / Grup</span><span class="meta-val">{selected_sample['patient_info']}</span></div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
                 )
             else:
                 st.markdown(
-                    "- **Sumber:** Citra unggahan pengguna\n"
-                    f"- **Dimensi Asli:** `{pil_input.size[0]} × {pil_input.size[1]} px`\n"
-                    "- **Dimensi Model:** `224 × 224 px` (RGB *Bilinear*)\n"
-                    "- **Label Sebenarnya:** *(tidak tersedia)*"
+                    f"""
+                    <div class="ui-card">
+                        <div class="ui-card-title">📋 Identitas Citra Unggahan</div>
+                        <div style="font-size:0.82rem;color:#475569;margin-bottom:0.6rem;">
+                            Citra diunggah secara mandiri, sehingga label kebenaran (<em>Ground Truth</em>) tidak diketahui.
+                        </div>
+                        <div class="meta-row"><span class="meta-key">Sumber</span><span class="meta-val">Unggahan Pengguna</span></div>
+                        <div class="meta-row"><span class="meta-key">Dimensi Asli</span><span class="meta-val">{pil_input.size[0]} × {pil_input.size[1]} px</span></div>
+                        <div class="meta-row"><span class="meta-key">Masukan Model</span><span class="meta-val">224 × 224 px (RGB Bilinear)</span></div>
+                        <div class="meta-row"><span class="meta-key">Label Asli</span><span class="meta-val">Tidak tersedia</span></div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
                 )
+
             if mac_fb:
                 st.warning(
                     "Piksel jaringan valid < 1.000; Macenko menggunakan *fallback* matriks referensi LC25000 "
@@ -289,36 +854,145 @@ with tab1:
                 res = run_single_inference(rgb_224, sc, mdl, macenko_cache=macenko_cache, device="cpu")
                 results.append(res)
 
-        st.subheader("Hasil Prediksi per Skenario")
+        st.markdown("### 2. Hasil Prediksi per Skenario Model")
+
+        # Ringkasan Cepat (Executive Verdict) agar pengunjung awam langsung paham
+        r_map = {r["scenario"]: r for r in results}
+        if true_label_short is not None:
+            correct_list = [r["scenario"] for r in results if r["pred_short"] == true_label_short]
+            wrong_list = [r["scenario"] for r in results if r["pred_short"] != true_label_short]
+            n_ok, n_tot = len(correct_list), len(results)
+            ok_str = ", ".join(correct_list) if correct_list else "tidak ada"
+            wrong_str = ", ".join(wrong_list) if wrong_list else "tidak ada"
+            st.markdown(
+                f"""
+                <div class="verdict-box">
+                    <strong>📌 Ringkasan Cepat:</strong> Pada citra berlabel <strong>{true_label_short}</strong> ini,
+                    <strong>{n_ok} dari {n_tot} skenario</strong> menebak <strong>BENAR</strong>
+                    (<code>{ok_str}</code>), sedangkan <strong>{n_tot - n_ok} skenario</strong> meleset
+                    (<code>{wrong_str}</code>). Lihat batang warna di dalam setiap kartu untuk mengecek seberapa yakin masing-masing model.
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+        else:
+            preds_count = {}
+            for r in results:
+                preds_count[r["pred_short"]] = preds_count.get(r["pred_short"], 0) + 1
+            majority_cls = max(preds_count, key=preds_count.get)
+            st.markdown(
+                f"""
+                <div class="verdict-box">
+                    <strong>📌 Ringkasan Cepat:</strong> Dari <strong>{len(results)} skenario</strong> yang dijalankan,
+                    prediksi terbanyak adalah <strong>{majority_cls}</strong> ({preds_count[majority_cls]} model).
+                    Bandingkan skor keyakinan antara model <strong>dengan DANN</strong> dan <strong>tanpa DANN</strong> di bawah ini.
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        # Kartu Prediksi Kaya Informasi
         n_cols = min(4, len(results))
         for start in range(0, len(results), n_cols):
             cols = st.columns(n_cols)
             for col, r in zip(cols, results[start : start + n_cols]):
                 cls_col = CLASS_COLORS[r["pred_short"]]
                 card_cls = "pred-card"
-                status_txt = ""
                 if true_label_short is not None:
                     if r["pred_short"] == true_label_short:
                         card_cls += " pred-card-good"
-                        status_txt = " | Cocok"
+                        badge_html = '<span class="status-pill status-ok">✓ COCOK</span>'
                     else:
                         card_cls += " pred-card-warn"
-                        status_txt = " | Meleset"
-                sn_tag = "SN" if r["sn"] else "no-SN"
-                dann_tag = "DANN" if r["dann"] else "no-DANN"
+                        badge_html = '<span class="status-pill status-bad">✗ MELESET</span>'
+                else:
+                    badge_html = '<span class="status-pill status-neutral">PREDIKSI</span>'
+
+                chips_html = render_feature_chips(r["sn"], r["sa"], r["dann"])
+                desc_txt = SCENARIO_PLAIN_DESC.get(r["scenario"], r["label"])
+
+                # Mini probability bars di dalam kartu
+                bars_html = ""
+                for cls_key, bar_col in [("ACA", "#DC2626"), ("SCC", "#D97706"), ("Normal", "#059669")]:
+                    p_val = r[f"prob_{cls_key}"] * 100.0
+                    gt_mark = " ★" if true_label_short == cls_key else ""
+                    bars_html += (
+                        f'<div class="prob-row">'
+                        f'<span class="prob-lbl">{cls_key}{gt_mark}</span>'
+                        f'<div class="prob-track"><div class="prob-fill" style="width:{p_val:.1f}%;background:{bar_col};"></div></div>'
+                        f'<span class="prob-pct">{fmt_id(p_val, 1)}%</span>'
+                        f"</div>"
+                    )
+
                 col.markdown(
                     f"""
                     <div class="{card_cls}">
-                        <div class="sc-title">{r['scenario']} — {r['label']} ({sn_tag}, {dann_tag})</div>
-                        <div class="sc-pred" style="color:{cls_col};">{r['pred_short']} ({fmt_id(r['confidence']*100, 1)}%)</div>
-                        <div class="sc-meta">Model: {fmt_id(r['model_ms'], 1)} ms | Total: {fmt_id(r['total_ms'], 1)} ms{status_txt}</div>
+                        <div class="pred-header">
+                            <span class="pred-code">{r['scenario']} • {r['label']}</span>
+                            {badge_html}
+                        </div>
+                        <div class="pred-subtitle">{desc_txt}</div>
+                        {chips_html}
+                        <div class="pred-main" style="color:{cls_col};">
+                            {r['pred_short']} <span style="font-size:0.95rem;font-weight:700;color:#334155;">({fmt_id(r['confidence']*100, 1)}%)</span>
+                        </div>
+                        {bars_html}
+                        <div class="pred-footer">
+                            <span>Model: {fmt_id(r['model_ms'], 1)} ms</span>
+                            <span>Total: <strong>{fmt_id(r['total_ms'], 1)} ms</strong></span>
+                        </div>
                     </div>
                     """,
                     unsafe_allow_html=True,
                 )
 
+        # Insight Kontekstual Otomatis (Lengkap untuk semua skenario uji)
+        is_target = selected_sample is not None and selected_sample["domain"] == "target"
+        is_source = selected_sample is not None and selected_sample["domain"] == "source"
+
+        if is_target and "E1" in r_map and "E3" in r_map and true_label_short is not None:
+            e1_ok = r_map["E1"]["pred_short"] == true_label_short
+            e3_ok = r_map["E3"]["pred_short"] == true_label_short
+            if not e1_ok and e3_ok:
+                st.success(
+                    f"**💡 Insight Utama (Pemulihan Domain Shift):** Pada citra target **{true_label_short}** ini, "
+                    f"**E1 (Baseline)** keliru menebak **{r_map['E1']['pred_short']}** akibat perbedaan warna/pemindai antar-lab, "
+                    f"sedangkan **E3 (DANN)** berhasil memulihkan prediksi ke **{r_map['E3']['pred_short']}** "
+                    f"dengan keyakinan **{fmt_id(r_map['E3']['confidence']*100, 1)}%**."
+                )
+            elif e1_ok and true_label_short == "SCC":
+                st.info(
+                    "**💡 Insight Penting (Jangan Terkecoh pada Sampel SCC):** Di sini **E1 (Baseline)** memang menebak **SCC** dengan benar, "
+                    "tetapi bukan karena E1 mengenali fitur SCC lintas domain — pada keseluruhan dataset target LungHist700, "
+                    "**E1 kolaps menebak SCC pada 99,7% citra** (termasuk citra Normal dan ACA). Coba ganti ke sampel **Normal** di sidebar untuk melihat perbedaannya!"
+                )
+            elif not e1_ok and not e3_ok and true_label_short == "ACA":
+                st.warning(
+                    "**💡 Insight Transparansi Ilmiah:** Baik **E1** maupun **E3** masih kesulitan pada sampel **ACA** ini. "
+                    "Hal ini konsisten dengan temuan Bab IV bahwa kelas **Adenocarcinoma (ACA)** adalah tantangan tersulit "
+                    "dengan AUROC hanya **0,55–0,58** pada LungHist700."
+                )
+        elif is_source and true_label_short is not None:
+            st.info(
+                "**💡 Insight Uji In-Domain (Source LC25000):** Pada domain asal tempat model dilatih, hampir semua skenario "
+                "(termasuk E1 Baseline) memprediksi dengan sangat akurat (Macro-F1 **0,951–0,961**). "
+                "Coba alihkan filter domain di sidebar ke **Target — LungHist700** untuk melihat bagaimana E1 langsung runtuh saat pindah laboratorium!"
+            )
+
+        st.markdown("### 3. Grafik Perbandingan Keyakinan & Tabel Numerik")
         fig_probs = charts.plot_scenario_probs(results, true_short=true_label_short)
         st.pyplot(fig_probs, width="stretch")
+        st.markdown(
+            """
+            <div class="chart-guide">
+                <strong>Cara membaca grafik:</strong> Setiap kelompok batang menunjukkan seberapa yakin model terhadap 3 kelas
+                (<strong>Merah = ACA</strong>, <strong>Oranye = SCC</strong>, <strong>Hijau = Normal</strong>).
+                Batang dengan garis tepi gelap bertanda <strong>★</strong> adalah jawaban yang benar (<em>Ground Truth</em>).
+                Semakin tinggi batang ★, semakin tepat prediksi skenario tersebut.
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
         # Tabel ringkas
         table_rows = []
@@ -336,32 +1010,15 @@ with tab1:
                 "Total (ms)": fmt_id(r["total_ms"], 1),
             }
             if true_label_short is not None:
-                row["Status"] = "Benar" if r["pred_short"] == true_label_short else "Salah"
+                row["Status"] = "✓ Benar" if r["pred_short"] == true_label_short else "✗ Salah"
             table_rows.append(row)
         st.dataframe(pd.DataFrame(table_rows), width="stretch", hide_index=True)
 
-        # Interpretasi otomatis untuk membantu demo sidang
-        r_map = {r["scenario"]: r for r in results}
-        if "E1" in r_map and "E3" in r_map and true_label_short is not None:
-            e1_ok = r_map["E1"]["pred_short"] == true_label_short
-            e3_ok = r_map["E3"]["pred_short"] == true_label_short
-            if not e1_ok and e3_ok:
-                st.success(
-                    f"**Insight Sidang:** Pada citra ini (**{true_label_short}**), **E1 (Baseline)** memprediksi "
-                    f"**{r_map['E1']['pred_short']}** (pola *domain shift* klasik menuju SCC), sedangkan **E3 (DANN)** "
-                    f"berhasil mengenali **{r_map['E3']['pred_short']}** dengan keyakinan {fmt_id(r_map['E3']['confidence']*100, 1)}%."
-                )
-            elif not e1_ok and not e3_ok and true_label_short == "ACA":
-                st.warning(
-                    "**Insight Sidang (Transparansi Ilmiah):** Baik E1 maupun E3 masih kesulitan pada sampel **ACA** ini. "
-                    "Ini konsisten dengan temuan Bab IV bahwa kelas **ACA** memiliki AUROC rendah (**0,55–0,58**) pada LungHist700."
-                )
-
-        with st.expander("Catatan Asal Checkpoint Representatif yang Dipakai di Web", expanded=False):
+        with st.expander("ℹ️ Catatan Asal Bobot Checkpoint yang Dipakai di Aplikasi Web", expanded=False):
             st.write(
                 "Setiap skenario `E1–E8` memuat **1 bobot checkpoint representatif** dari eksperimen V3 "
                 "(dipilih yang paling dekat dengan rata-rata Macro-F1 *target inductive* Bab IV). "
-                "Angka statistik akhir skripsi pada **Tab 3** tetap merupakan agregasi penuh dari **240 *run***."
+                "Angka statistik resmi skripsi pada **Tab 3** tetap merupakan agregasi penuh dari **240 *run***."
             )
             if manifest:
                 rows_m = [
@@ -381,43 +1038,125 @@ with tab1:
 
 # ================= TAB 2 =================
 with tab2:
-    st.subheader("Bedah Visual Normalisasi Stain Macenko (`macenko_v4.1`)")
+    st.markdown("### Bedah Visual Normalisasi Warna Macenko (`macenko_v4.1`)")
     if rgb_224 is None:
-        st.warning("Silakan pilih atau unggah citra di sidebar.")
+        st.info("👈 Silakan pilih atau unggah citra di sidebar kiri terlebih dahulu.")
     else:
         mac_res, mac_ms, mac_fb = macenko_cache
         mask_overlay = macenko.render_mask_overlay(rgb_224, mac_res["mask"])
-        st.write(
-            "Pipeline **Macenko v4.1 (`V2_mask_wb_m2_srcref`)** mengonversi citra RGB ke ruang *Optical Density* (OD), "
-            "memisahkan komponen **Hematoxylin** (inti sel ungu-biru) dan **Eosin** (sitoplasma/stroma merah muda), "
-            "lalu merekonstruksinya ke matriks referensi warna *source* **LC25000** (`I₀ = 240`)."
+
+        st.markdown(
+            """
+            <div class="verdict-box">
+                <strong>🎨 Mengapa perlu bedah warna?</strong> Setiap rumah sakit punya formula pewarnaan
+                <strong>H&amp;E (Hematoxylin-Eosin)</strong> dan kamera mikroskop berbeda, sehingga warna foto bisa terlalu pucat atau terlalu ungu.
+                Pipeline <strong>Macenko v4.1</strong> memisahkan komponen warna inti sel (ungu) dan jaringan (merah muda),
+                lalu menyelaraskannya ke standar warna dataset asal <strong>LC25000</strong>.
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
-        c1, c2, c3, c4, c5 = st.columns(5)
-        c1.image(rgb_224, caption="1. Citra Asli\n(224 × 224)", width="stretch")
-        c2.image(mask_overlay, caption="2. Masker Jaringan\n(Toska = Latar)", width="stretch")
-        c3.image(mac_res["img_H"], caption="3. Kanal Hematoxylin\n(Inti Sel / H)", width="stretch")
-        c4.image(mac_res["img_E"], caption="4. Kanal Eosin\n(Sitoplasma / E)", width="stretch")
-        c5.image(mac_res["img"], caption="5. Hasil Normalisasi\n(Referensi LC25000)", width="stretch")
+
+        steps_data = [
+            (
+                "Langkah 1",
+                "Citra Asli",
+                rgb_224,
+                "Foto jaringan paru ukuran 224×224 piksel sebelum diseragamkan warnanya.",
+            ),
+            (
+                "Langkah 2",
+                "Masker Jaringan",
+                mask_overlay,
+                "Area toska adalah latar kosong/putih yang diabaikan agar tidak merusak estimasi warna.",
+            ),
+            (
+                "Langkah 3",
+                "Kanal Hematoxylin (H)",
+                mac_res["img_H"],
+                "Memisahkan pigmen ungu-biru yang menandai inti sel (nukleus).",
+            ),
+            (
+                "Langkah 4",
+                "Kanal Eosin (E)",
+                mac_res["img_E"],
+                "Memisahkan pigmen merah muda yang menandai sitoplasma dan stroma jaringan.",
+            ),
+            (
+                "Langkah 5",
+                "Hasil Normalisasi",
+                mac_res["img"],
+                "Gabungan ulang H+E dengan palet warna referensi LC25000 (siap masuk model SN).",
+            ),
+        ]
+
+        cols_pipe = st.columns(5)
+        for col, (badge, title, img_arr, desc) in zip(cols_pipe, steps_data):
+            with col:
+                st.markdown(
+                    f'<span class="pipe-badge">{badge}</span><div class="pipe-title">{title}</div>',
+                    unsafe_allow_html=True,
+                )
+                st.image(img_arr, width="stretch")
+                st.markdown(f'<div class="pipe-desc">{desc}</div>', unsafe_allow_html=True)
 
         st.divider()
-        m1, m2, m3, m4 = st.columns(4)
+        st.markdown("#### Metrik Kualitas Dekonvolusi Warna")
         i0_vals = mac_res["i0"]
-        m1.metric("Titik Putih I₀ (R, G, B)", f"({int(i0_vals[0])}, {int(i0_vals[1])}, {int(i0_vals[2])})")
-        m2.metric("Piksel Jaringan Valid", f"{fmt_id(mac_res['valid_pct'], 1)}%", f"{mac_res['n_mask']:,} px".replace(",", "."))
         cos_h = "fallback" if np.isnan(mac_res["cosH"]) else fmt_id(mac_res["cosH"], 3)
         cos_e = "fallback" if np.isnan(mac_res["cosE"]) else fmt_id(mac_res["cosE"], 3)
-        m3.metric("Cosine Similarity (H / E)", f"{cos_h} / {cos_e}")
-        m4.metric("Waktu Eksekusi CPU", f"{fmt_id(mac_ms, 1)} ms")
+
+        mk1, mk2, mk3, mk4 = st.columns(4)
+        mk1.markdown(
+            f"""
+            <div class="kpi-card">
+                <div class="kpi-label">Titik Putih I₀ (R, G, B)</div>
+                <div class="kpi-value">({int(i0_vals[0])}, {int(i0_vals[1])}, {int(i0_vals[2])})</div>
+                <div class="kpi-sub">Referensi pencahayaan latar belakang citra (maks. 255).</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        mk2.markdown(
+            f"""
+            <div class="kpi-card" style="border-left-color:#0D9488;">
+                <div class="kpi-label">Piksel Jaringan Valid</div>
+                <div class="kpi-value">{fmt_id(mac_res['valid_pct'], 1)}%</div>
+                <div class="kpi-sub">{f"{mac_res['n_mask']:,}".replace(",", ".")} piksel jaringan terdeteksi (minimal 1.000 px).</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        mk3.markdown(
+            f"""
+            <div class="kpi-card" style="border-left-color:#7C3AED;">
+                <div class="kpi-label">Cosine Similarity (H / E)</div>
+                <div class="kpi-value">{cos_h} / {cos_e}</div>
+                <div class="kpi-sub">Kemiripan vektor warna terhadap referensi (mendekati 1,0 = selaras).</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        mk4.markdown(
+            f"""
+            <div class="kpi-card" style="border-left-color:#D97706;">
+                <div class="kpi-label">Waktu Eksekusi CPU</div>
+                <div class="kpi-value">{fmt_id(mac_ms, 1)} ms</div>
+                <div class="kpi-sub">Beban komputasi tambahan setiap kali Macenko dijalankan.</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
         st.info(
-            "**Catatan Hasil Skripsi:** Walaupun Macenko secara visual menyeragamkan warna antar-laboratorium, "
-            "eksperimen faktorial 240 *run* membuktikan bahwa efek utama SN terhadap Macro-F1 target **tidak signifikan** "
-            "(**−0,038**; *p* Holm = **0,466**) namun menambah biaya komputasi ±20–23 ms per citra."
+            "**📌 Temuan Penting Skripsi:** Meski Macenko membuat warna citra tampak seragam di mata manusia, "
+            "eksperimen faktorial 240 *run* membuktikan bahwa **normalisasi warna saja tidak cukup mengatasi Domain Shift** "
+            "(efek utama SN = **−0,038**, *p* Holm = **0,466**, tidak signifikan), sementara menambah waktu komputasi ±20–23 ms per citra."
         )
 
 # ================= TAB 3 =================
 with tab3:
-    st.subheader("Dasbor Ringkasan Hasil Eksperimen Skripsi V3 (240 Run)")
+    st.markdown("### Dasbor Ringkasan Hasil Eksperimen Skripsi V3 (240 Run)")
     df_main = get_csv("table_bab4_main.csv")
     df_src = get_csv("perf_source_test_summary.csv")
     df_tgt = get_csv("perf_target_inductive_summary.csv")
@@ -427,83 +1166,606 @@ with tab3:
     df_mag = get_csv("magnification_target_inductive_summary.csv")
     df_eff = get_csv("efficiency_merged.csv")
 
+    st.markdown(
+        """
+        <div class="verdict-box">
+            <strong>🔢 Apa maksud "240 Run" di judul dasbor ini?</strong><br/>
+            Agar hasil penelitian <strong>bukan sekadar kebetulan dari 1 kali percobaan</strong>, setiap skenario dilatih dan diuji ulang berkali-kali:<br/>
+            • <strong>4 skenario tanpa DANN</strong> (<code>E1, E2, E5, E7</code>): 4 skenario × 5 lipatan data (<em>5-fold CV</em>) × 3 <em>seed</em> acak = <strong>60 run</strong>.<br/>
+            • <strong>4 skenario dengan DANN</strong> (<code>E3, E4, E6, E8</code>): 4 skenario × 5-fold × 3 <em>seed</em> × 3 rotasi pasien target = <strong>180 run</strong>.<br/>
+            Total = <strong>60 + 180 = 240 kali pelatihan &amp; pengujian model</strong>. Semua grafik dan tabel di bawah adalah rangkuman resmi dari 240 run tersebut!
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    # 4 KPI Utama
     k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Macro-F1 Source (LC25000)", "0,951 – 0,961", "In-domain stabil")
-    k2.metric("Target Baseline (E1)", "0,249", "Kolaps ke SCC (99,7%)")
-    k3.metric("Efek Utama DANN", "+0,255", "p Holm = 0,0014*")
-    k4.metric("Macro-F1 Terbaik (E6 / E3)", "0,543 / 0,538", "Tidak beda signifikan")
+    k1.markdown(
+        """
+        <div class="kpi-card" style="border-left-color:#64748B;">
+            <div class="kpi-label">Macro-F1 Source (LC25000)</div>
+            <div class="kpi-value">0,951 – 0,961</div>
+            <div class="kpi-sub">Sangat tinggi &amp; stabil di domain asal pelatihan.</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    k2.markdown(
+        """
+        <div class="kpi-card" style="border-left-color:#E11D48;">
+            <div class="kpi-label">Target Baseline (E1)</div>
+            <div class="kpi-value">0,249</div>
+            <div class="kpi-sub">Anjlok drastis — 99,7% prediksi kolaps ke SCC.</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    k3.markdown(
+        """
+        <div class="kpi-card" style="border-left-color:#059669;">
+            <div class="kpi-label">Efek Utama DANN</div>
+            <div class="kpi-value">+0,255</div>
+            <div class="kpi-sub">Satu-satunya faktor signifikan (p Holm = 0,0014*).</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    k4.markdown(
+        """
+        <div class="kpi-card" style="border-left-color:#0F4C81;">
+            <div class="kpi-label">Terbaik Target (E6 / E3)</div>
+            <div class="kpi-value">0,543 / 0,538</div>
+            <div class="kpi-sub">E6 tertinggi tipis, tidak beda signifikan dari E3.</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-    st.pyplot(charts.plot_source_vs_target(df_src, df_tgt), width="stretch")
-    st.dataframe(df_main, width="stretch", hide_index=True)
+    # Ringkasan 3 Poin TL;DR
+    st.markdown("#### Intisari Temuan dalam 3 Poin")
+    t1, t2, t3 = st.columns(3)
+    t1.markdown(
+        """
+        <div class="gloss-card">
+            <div class="gloss-term">1️⃣ Masalah Domain Shift Sangat Nyata</div>
+            <div class="gloss-def">Model yang mendapat <strong>0,957</strong> di LC25000 langsung jatuh ke <strong>0,249</strong> saat pindah ke LungHist700 karena hampir semua foto ditebak sebagai SCC.</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    t2.markdown(
+        """
+        <div class="gloss-card">
+            <div class="gloss-term">2️⃣ Hanya DANN yang Signifikan</div>
+            <div class="gloss-def">Normalisasi warna (SN) dan augmentasi warna (SA) saja gagal menaikkan skor. Hanya <strong>DANN</strong> yang menaikkan Macro-F1 secara signifikan (+0,255) dengan <strong>0 ms</strong> tambahan saat inferensi.</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    t3.markdown(
+        """
+        <div class="gloss-card">
+            <div class="gloss-term">3️⃣ Kelas ACA Masih Jadi PR Besar</div>
+            <div class="gloss-def">DANN berhasil memulihkan deteksi jaringan <strong>Normal</strong>, namun kelas <strong>Adenocarcinoma (ACA)</strong> masih sulit dipisahkan (AUROC 0,55–0,58).</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-    c_l, c_r = st.columns(2)
-    with c_l:
-        st.pyplot(charts.plot_factorial_effects(df_tgt), width="stretch")
-    with c_r:
-        st.pyplot(charts.plot_confusion_e1_e3(df_cm), width="stretch")
-
-    st.markdown("#### Uji Ketahanan Perbesaran (20× vs 40× pada LungHist700)")
-    st.pyplot(charts.plot_magnification(df_mag), width="stretch")
-
-    st.markdown("#### Ringkasan Efisiensi Komputasi (GPU NVIDIA L4 — Data Resmi Bab IV)")
-    eff_show = df_eff[
+    sub_a, sub_b, sub_c = st.tabs(
         [
-            "scenario",
-            "params_total",
-            "params_inference",
-            "pt_size_mb",
-            "lat_model_only_ms_mean",
-            "macenko_ms_mean",
-            "lat_e2e_ms_mean",
-            "run_sec_mean",
-            "vram_train_mb_mean",
+            "📈 Perbandingan 8 Skenario (E1–E8)",
+            "🧪 Efek Faktor, Konfusi & Uji Statistik",
+            "🔎 Perbesaran 20× vs 40× & Efisiensi GPU",
         ]
-    ].copy()
-    eff_show.columns = [
-        "Skenario",
-        "Param Total",
-        "Param Inferensi",
-        "Ukuran .pt (MB)",
-        "Model-Only (ms)",
-        "Macenko (ms)",
-        "End-to-End (ms)",
-        "Durasi Latih/Run (s)",
-        "VRAM Latih (MB)",
-    ]
-    st.dataframe(eff_show, width="stretch", hide_index=True)
+    )
 
-    with st.expander("Lihat Tabel Uji Bootstrap Klaster Pasien (B = 10.000, Koreksi Holm)", expanded=False):
-        st.markdown("**Keluarga 1 — Kontras terhadap Baseline E1 (Macro-F1)**")
-        st.dataframe(df_f1[df_f1["metric"] == "macro_f1"], width="stretch", hide_index=True)
-        st.markdown("**Keluarga 2 — Efek Utama & Interaksi Faktorial (Macro-F1)**")
-        st.dataframe(df_f2[df_f2["metric"] == "macro_f1"], width="stretch", hide_index=True)
+    with sub_a:
+        st.pyplot(charts.plot_source_vs_target(df_src, df_tgt), width="stretch")
+        st.markdown(
+            """
+            <div class="chart-guide">
+                <strong>Cara membaca grafik:</strong> Batang abu-abu (<em>Source</em>) semuanya tinggi (~0,95).
+                Saat diuji ke <em>Target</em>, 4 skenario tanpa DANN (batang <strong>merah</strong>: E1, E2, E5, E7) jatuh di kisaran 0,25,
+                sedangkan 4 skenario dengan DANN (batang <strong>biru tua</strong>: E3, E4, E6, E8) naik hingga 0,46–0,54.
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        st.markdown("##### Tabel Resmi Ringkasan Kinerja Bab IV")
+        st.caption(
+            "💡 **Catatan istilah kolom:** `target (inductive)` = pengujian pada pasien baru yang belum pernah dilihat saat adaptasi (metrik utama); "
+            "`target (transductive)` = pengujian pada pasien yang citranya (tanpa label) ikut dipakai saat adaptasi; tanda `±` = simpangan baku antar 3 seed."
+        )
+        st.dataframe(df_main, width="stretch", hide_index=True)
+
+    with sub_b:
+        c_l, c_r = st.columns(2)
+        with c_l:
+            st.pyplot(charts.plot_factorial_effects(df_tgt), width="stretch")
+            st.markdown(
+                """
+                <div class="chart-guide">
+                    <strong>Efek Faktorial 2×2×2:</strong> Membandingkan rata-rata 4 skenario <em>tanpa</em> faktor vs 4 skenario <em>dengan</em> faktor.
+                    Hanya <strong>DANN</strong> yang memberi lonjakan besar (+0,255) dan lolos uji signifikansi statistik (<code>p Holm = 0,0014*</code>).
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+        with c_r:
+            st.pyplot(charts.plot_confusion_e1_e3(df_cm), width="stretch")
+            st.markdown(
+                """
+                <div class="chart-guide">
+                    <strong>Matriks Konfusi:</strong> Diagonal kiri-atas ke kanan-bawah adalah tebakan <strong>benar</strong>.
+                    Pada <strong>E1</strong>, hampir semua baris menumpuk di kolom SCC. Pada <strong>E3 (DANN)</strong>, kolom Normal pulih drastis!
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        with st.expander("📑 Lihat Tabel Uji Bootstrap Klaster Pasien (B = 10.000, Koreksi Holm) + Panduan Baca", expanded=True):
+            st.markdown(
+                """
+                <div class="gloss-card" style="background:#F8FAFC;border-left:4px solid #0F4C81;">
+                    <div class="gloss-term">🎓 Panduan Orang Awam: Untuk Apa Uji Bootstrap Klaster Pasien Ini?</div>
+                    <div class="gloss-def">
+                        <strong>1. Fungsinya:</strong> Memastikan apakah kenaikan skor suatu model <strong>benar-benar nyata</strong> atau hanya <strong>kebetulan</strong> karena jumlah pasien uji terbatas (45 pasien).<br/>
+                        <strong>2. Kenapa "Klaster Pasien" &amp; <code>B = 10.000</code>?</strong> Satu pasien bisa memiliki belasan foto yang mirip. Jadi komputer mengundi ulang per <strong>pasien utuh</strong> sebanyak <strong>10.000 kali</strong> agar pengujiannya adil dan ketat.<br/>
+                        <strong>3. Apakah <code>p Holm</code> semakin kecil semakin bagus?</strong> <strong>YA!</strong> Semakin kecil <code>p Holm</code> (mendekati <code>0</code>), semakin kuat bukti bahwa perbedaan tersebut <strong>NYATA</strong> (peluang kebetulannya sangat kecil).<br/>
+                        &nbsp;&nbsp;&nbsp;• <strong><code>p Holm &lt; 0,05</code> → ✓ Signifikan (Nyata):</strong> Terbukti secara statistik berdampak (contoh: DANN <code>0,0014</code> = peluang kebetulan &lt; 0,14%).<br/>
+                        &nbsp;&nbsp;&nbsp;• <strong><code>p Holm ≥ 0,05</code> → ✗ Tidak Signifikan:</strong> Belum ada bukti kuat bahwa metode tersebut benar-benar menaikkan skor (contoh: SN <code>0,466</code>, SA <code>1,000</code>).<br/>
+                        <strong>4. Apa itu Koreksi Holm &amp; Rentang CI 95%?</strong> <em>Koreksi Holm</em> memberi penalti karena kita menguji 7 perbandingan sekaligus (mencegah temuan palsu). <em>Rentang CI 95%</em> adalah kisaran selisih yang paling mungkin: jika angka bawah dan atas <strong>sama-sama positif</strong> (tidak melewati 0), kenaikannya konsisten!
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+            def _format_bootstrap_table(df_in: pd.DataFrame) -> pd.DataFrame:
+                sub = df_in[df_in["metric"] == "macro_f1"].copy()
+                rows_b = []
+                for _, r in sub.iterrows():
+                    d_val = float(r["delta"])
+                    sign = "+" if d_val >= 0 else "−"
+                    lo_val, hi_val = float(r["ci95_lo"]), float(r["ci95_hi"])
+                    lo_s = ("+" if lo_val >= 0 else "−") + fmt_id(abs(lo_val), 3)
+                    hi_s = ("+" if hi_val >= 0 else "−") + fmt_id(abs(hi_val), 3)
+                    is_sig = bool(r["reject_holm_0.05"])
+                    rows_b.append(
+                        {
+                            "Perbandingan": str(r["contrast"]),
+                            "Selisih (Δ Macro-F1)": f"{sign}{fmt_id(abs(d_val), 3)}",
+                            "Rentang CI 95%": f"[{lo_s} ; {hi_s}]",
+                            "p mentah": fmt_id(float(r["p_raw"]), 4),
+                            "p Holm": fmt_id(float(r["p_holm"]), 4),
+                            "Kesimpulan (α = 0,05)": "✓ Signifikan (Nyata)" if is_sig else "✗ Tidak Signifikan",
+                        }
+                    )
+                return pd.DataFrame(rows_b)
+
+            st.markdown("**Keluarga 1 — Membandingkan Tiap Skenario (E2–E8) Melawan Baseline E1**")
+            st.caption("Semua skenario dengan DANN (E3, E4, E6, E8) lolos uji signifikansi (p Holm < 0,05), sedangkan non-DANN (E2, E5, E7) tidak signifikan.")
+            st.dataframe(_format_bootstrap_table(df_f1), width="stretch", hide_index=True)
+
+            st.markdown("**Keluarga 2 — Mengukur Efek Murni Masing-Masing Faktor (SN, SA, DANN) & Interaksinya**")
+            st.caption("Tanda 'x' (seperti SNxDANN) berarti efek interaksi/kombinasi. Hanya efek utama DANN (+0,255; p Holm = 0,0014) yang signifikan.")
+            st.dataframe(_format_bootstrap_table(df_f2), width="stretch", hide_index=True)
+
+    with sub_c:
+        st.pyplot(charts.plot_magnification(df_mag), width="stretch")
+        st.markdown(
+            """
+            <div class="chart-guide">
+                <strong>Ketahanan Perbesaran Mikroskop:</strong> LungHist700 memiliki citra perbesaran <strong>20×</strong> dan <strong>40×</strong>.
+                Skenario berbasis DANN (terutama E3 dan E6) tetap jauh lebih unggul dibanding non-DANN pada kedua tingkat perbesaran.
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        st.markdown("##### Ringkasan Efisiensi Komputasi (GPU NVIDIA L4 — Data Resmi Bab IV)")
+        st.caption(
+            "💡 **Cara membaca:** `End-to-End (ms)` = total waktu dari citra masuk hingga prediksi keluar. "
+            "Perhatikan: skenario **DANN tanpa Macenko (E3, E6)** hanya butuh **~11,5 ms** (identik dengan Baseline E1!), "
+            "sedangkan menambahkan **Macenko (E2, E4, E7, E8)** membuat waktu melonjak ~3× lipat menjadi **~34,5–35,5 ms**."
+        )
+        eff_show = df_eff[
+            [
+                "scenario",
+                "params_total",
+                "params_inference",
+                "pt_size_mb",
+                "lat_model_only_ms_mean",
+                "macenko_ms_mean",
+                "lat_e2e_ms_mean",
+                "run_sec_mean",
+                "vram_train_mb_mean",
+            ]
+        ].copy()
+        eff_show.columns = [
+            "Skenario",
+            "Param Total",
+            "Param Inferensi",
+            "Ukuran .pt (MB)",
+            "Model-Only (ms)",
+            "Macenko (ms)",
+            "End-to-End (ms)",
+            "Durasi Latih/Run (s)",
+            "VRAM Latih (MB)",
+        ]
+        st.dataframe(eff_show, width="stretch", hide_index=True)
 
 # ================= TAB 4 =================
 with tab4:
-    st.subheader("Alur Proses Sistem & Dokumentasi Penelitian")
-    alur_png = DOCS_DIR / "alur_sistem_streamlit.png"
-    wf_png = DOCS_DIR / "wireframe_tampilan_aplikasi.png"
-    if alur_png.is_file():
-        st.image(str(alur_png), caption="Gambar 1. Diagram Alur Proses End-to-End Aplikasi Streamlit", width="stretch")
-    if wf_png.is_file():
-        st.image(str(wf_png), caption="Gambar 2. Peta Antarmuka (UI Blueprint) 4 Tab Aplikasi Web", width="stretch")
+    st.markdown("### 🧭 Panduan Orang Awam, Kamus Istilah & Alur Sistem")
 
     st.markdown(
         """
-        ### Mengapa DANN Menambah 0 ms saat Inferensi?
-        - Saat **pelatihan** (`03_train_experiment.py`), skenario DANN (`E3, E4, E6, E8`) menambahkan cabang
-          *Gradient Reversal Layer* (GRL) + `Domain Classifier` (`49.665` parameter) agar fitur `384-D`
-          dari *backbone* `MobileViT-XS` sulit dibedakan antara domain *source* dan *target*.
-        - Saat **inferensi** di aplikasi web ini, `Domain Classifier` **tidak dijalankan**. Hanya `MobileViT-XS`
-          + `Label Classifier (384 → 3)` (`1.934.003` parameter) yang aktif, sehingga latensi *model-only* tetap **~11 ms** di GPU L4.
-
-        ### Batasan Penelitian Utama (Transparansi Akademik)
-        1. **Pergeseran domain multifaktor:** LC25000 dan LungHist700 berbeda institusi, pemindai, resolusi, rasio aspek, perbesaran, dan prior kelas.
-        2. **Ukuran sampel target kecil:** 45 pasien (hanya 13 pasien *Normal*); CI 95% lebar (±0,07–0,09) dan heterogen antar-rotasi pasien.
-        3. **Asimetri metode (UDA vs DG):** DANN memanfaatkan citra *target* tanpa label dari 30 pasien adaptasi, sedangkan SN dan SA tidak memakai data *target*.
-        4. **Efek BatchNorm belum dipisahkan:** Kontribusi statistik BN target (*AdaBN-like*) terhadap kenaikan DANN belum diuji terpisah.
-        5. **Satu metode per faktor:** Hanya Macenko v4.1 (satu referensi), HED-light (satu rentang), dan satu arsitektur (`MobileViT-XS`).
-        6. **Kelas Adenocarcinoma (ACA) belum teratasi:** AUROC ACA hanya **0,55–0,58**; kinerja terbaik (0,543) belum layak untuk klinis.
-        7. **Pengukuran efisiensi GPU tunggal:** Latensi resmi diukur di NVIDIA L4, belum pada perangkat *edge*/seluler sungguhan.
-        """
+        <div class="verdict-box">
+            <strong>👋 Selamat datang di halaman Panduan!</strong> Jika Anda bukan dari bidang AI atau kedokteran dan
+            masih bingung dengan istilah seperti <em>Domain Shift</em>, <em>Macenko</em>, <em>DANN</em>, <em>AdaBN</em>, atau <em>Macro-F1</em>,
+            bagian ini menjelaskan <strong>dari mana semua data, metode, dan angka di aplikasi ini berasal</strong> dengan bahasa sehari-hari.
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
+
+    st.markdown("#### 🌱 Cerita Singkat: Bagaimana & Dari Mana Semua Ini Berasal?")
+    story_cols = st.columns(4)
+    story_items = [
+        (
+            "1️⃣ Asal Foto Jaringan",
+            "Model AI dilatih memakai foto mikroskop paru dari dataset <strong>LC25000</strong> (740 citra unik — disebut <em>Source</em>), lalu diuji pada foto dari rumah sakit/pemindai berbeda yaitu <strong>LungHist700</strong> (691 citra dari 45 pasien — disebut <em>Target</em>).",
+        ),
+        (
+            "2️⃣ Masalah Utamanya",
+            "Karena kamera mikroskop, perbesaran (20×/40×), dan cairan pewarna tiap lab berbeda, AI yang awalnya pintar sekali (skor <strong>0,96</strong>) langsung kebingungan di lab baru (jatuh ke <strong>0,25</strong>). Ini disebut <strong>Domain Shift</strong>.",
+        ),
+        (
+            "3️⃣ 8 Skenario (E1–E8)",
+            "Kami menguji 3 obat untuk masalah tersebut: <strong>SN</strong> (samakan warna), <strong>SA</strong> (acak warna saat latihan), dan <strong>DANN</strong> (latih AI agar tidak peduli asal lab). Semua kombinasi on/off menghasilkan 2×2×2 = <strong>8 skenario (E1–E8)</strong>.",
+        ),
+        (
+            "4️⃣ Dari Mana Angka 240 Run?",
+            "Agar hasil bukan sekadar hoki, setiap skenario dilatih dan diuji ulang memakai beberapa <em>seed</em> acak, lipatan data (<em>5-fold</em>), dan rotasi pasien sehingga totalnya <strong>240 kali eksperimen (run)</strong>.",
+        ),
+    ]
+    for col, (st_title, st_body) in zip(story_cols, story_items):
+        col.markdown(
+            f"""
+            <div class="gloss-card" style="height:100%;border-top:3px solid #0F4C81;">
+                <div class="gloss-term">{st_title}</div>
+                <div class="gloss-def">{st_body}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    st.markdown("#### 📖 Kamus Istilah Lengkap (Bahasa Awam + Analogi & Asalnya)")
+    g_tab1, g_tab2, g_tab3 = st.tabs(
+        [
+            "🏥 Data & Istilah Medis",
+            "🤖 Cara Kerja AI, DANN & AdaBN",
+            "📏 Cara Membaca Skor & Statistik",
+        ]
+    )
+
+    def _render_glossary_grid(items: list[tuple[str, str, str]]) -> None:
+        for i in range(0, len(items), 2):
+            gc1, gc2 = st.columns(2)
+            for col, (term, desc, analogy) in zip((gc1, gc2), items[i : i + 2]):
+                col.markdown(
+                    f"""
+                    <div class="gloss-card">
+                        <div class="gloss-term">{term}</div>
+                        <div class="gloss-def">{desc}</div>
+                        <div style="margin-top:0.45rem;padding:0.42rem 0.6rem;background:#F8FAFC;border-left:3px solid #0D9488;border-radius:6px;font-size:0.79rem;color:#334155;">
+                            <strong>💡 Mudahnya / Asalnya:</strong> {analogy}
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+    with g_tab1:
+        _render_glossary_grid(
+            [
+                (
+                    "Histopatologi H&E",
+                    "Foto jaringan tubuh yang dilihat lewat mikroskop setelah diberi pewarna <strong>Hematoxylin</strong> (ungu-biru untuk inti sel) dan <strong>Eosin</strong> (merah muda untuk jaringan sekitarnya).",
+                    "Tanpa pewarna H&E, sel tubuh terlihat bening/transparan di mikroskop. Pewarnaan ini berasal dari standar laboratorium patologi anatomi di rumah sakit.",
+                ),
+                (
+                    "ACA, SCC, dan Normal",
+                    "Tiga kategori jaringan paru yang ditebak AI: <strong>ACA</strong> (<em>Adenocarcinoma</em>, kanker sel kelenjar), <strong>SCC</strong> (<em>Squamous Cell Carcinoma</em>, kanker sel skuamosa), dan <strong>Normal</strong> (jaringan paru sehat/jinak).",
+                    "Setiap citra uji di aplikasi ini hanya masuk ke salah satu dari 3 kelas ini.",
+                ),
+                (
+                    "Source (LC25000) vs Target (LungHist700)",
+                    "<strong>Source</strong> adalah dataset tempat AI belajar (740 citra unik). <strong>Target</strong> adalah dataset ujian dari rumah sakit/pemindai berbeda (691 citra, 45 pasien).",
+                    "Berasal dari dua dataset publik berbeda: LC25000 (seragam 768×768 px) dan LungHist700 (beragam perbesaran 20× & 40×, rasio 4:3).",
+                ),
+                (
+                    "Ground Truth (Label Sebenarnya)",
+                    "Kunci jawaban resmi dari dokter patologi yang menyatakan jenis jaringan sebenarnya pada sebuah foto uji.",
+                    "Dipakai untuk mengecek apakah tebakan AI berstatus <strong>✓ COCOK</strong> atau <strong>✗ MELESET</strong>. Pada foto unggahan mandiri, kunci jawaban tidak diketahui.",
+                ),
+            ]
+        )
+
+    with g_tab2:
+        _render_glossary_grid(
+            [
+                (
+                    "Domain Shift (Pergeseran Domain)",
+                    "Penurunan akurasi AI secara drastis ketika diuji pada foto dari rumah sakit/kamera baru yang berbeda warna, ukuran, atau ketajamannya dibanding data latihan.",
+                    "Ibarat siswa yang selalu belajar dari buku cetak berwarna cerah, lalu saat ujian diberi soal fotokopi buram — nilainya langsung anjlok.",
+                ),
+                (
+                    "MobileViT-XS",
+                    "Arsitektur jaringan saraf tiruan ringan (~1,93 juta parameter) yang menggabungkan kejelian CNN (detail lokal) dan Vision Transformer (pola menyeluruh).",
+                    "Dipilih karena ukurannya kecil (~7,5 MB) dan cepat (~11 ms/foto di GPU), cocok sebagai prototipe efisien.",
+                ),
+                (
+                    "Macenko SN (Stain Normalization)",
+                    "Langkah praproses yang memisahkan warna ungu (H) dan merah muda (E) pada foto baru, lalu menyelaraskannya agar semirip mungkin dengan warna standar LC25000.",
+                    "Berasal dari metode matematika Macenko (2009) yang diadaptasi ke v4.1. Ibarat filter otomatis agar warna foto dari semua kamera terlihat seragam.",
+                ),
+                (
+                    "HED-light SA (Stain Augmentation)",
+                    "Teknik mengacak tipis-tipis warna H&E (±0,05) pada foto latihan agar AI terbiasa melihat sedikit variasi pewarnaan.",
+                    "Ibarat berlatih membaca di ruangan yang lampunya kadang agak terang, kadang agak redup. (Di uji pasca-hoc juga diuji versi lebih kuat: <em>HED-strong</em>).",
+                ),
+                (
+                    "DANN (Domain-Adversarial Neural Network)",
+                    "Metode latihan AI dengan dua tugas sekaligus: (1) menebak kelas kanker dengan benar, dan (2) membuat 'detektif domain' gagal menebak foto berasal dari lab mana.",
+                    "Dengan begitu, AI dipaksa fokus pada bentuk sel kanker, bukan menghafal warna khas lab tertentu. DANN butuh foto target <em>tanpa label</em> saat latihan.",
+                ),
+                (
+                    "GRL (Gradient Reversal Layer, λ)",
+                    "Saklar pembalik sinyal di dalam DANN dengan kekuatan <strong>λ</strong>. Jika <strong>λ = 0</strong>, GRL dimatikan sehingga tidak ada dorongan adversarial.",
+                    "Mematikan GRL (<code>λ = 0</code>) dipakai di Subbab 4.7.5 untuk menguji: kenaikan DANN itu murni karena GRL atau karena penyesuaian statistik <em>BatchNorm</em>?",
+                ),
+                (
+                    "BatchNorm & AdaBN (Adaptive Batch Normalization)",
+                    "<strong>BatchNorm</strong> adalah lapisan penyeimbang statistik (rata-rata μ &amp; varians σ²) pada <em>peta fitur hasil ekstraksi</em> di dalam MobileViT-XS. <strong>AdaBN</strong> memperbarui μ dan σ² memakai citra target tanpa melatih ulang bobot model.",
+                    "Lihat bagian khusus <strong>'Memahami BatchNorm &amp; AdaBN Secara Mendalam'</strong> tepat di bawah untuk alur detail dari mana angka-angka ini berasal!",
+                ),
+                (
+                    "Pelatihan (Training) vs Inferensi",
+                    "<strong>Pelatihan</strong> adalah fase AI belajar dari ribuan foto di GPU (butuh waktu & cabang DANN aktif). <strong>Inferensi</strong> adalah fase AI langsung menebak 1 foto baru di aplikasi web ini.",
+                    "Saat inferensi, cabang detektif domain DANN dilepas, sehingga kecepatan tebak DANN sama persis dengan Baseline (0 ms tambahan).",
+                ),
+            ]
+        )
+
+    with g_tab3:
+        _render_glossary_grid(
+            [
+                (
+                    "Keyakinan / Probabilitas (Softmax %)",
+                    "Angka persentase (total 100%) yang menunjukkan seberapa yakin model terhadap masing-masing kelas: ACA, SCC, dan Normal.",
+                    "Kelas dengan persentase tertinggi menjadi prediksi akhir. Namun hati-hati: model yang salah (seperti E1) bisa saja 99% yakin padahal keliru!",
+                ),
+                (
+                    "Macro-F1 (Skor 0 sampai 1)",
+                    "Nilai rapor utama AI yang merata-ratakan skor ketepatan ketiga kelas (ACA, SCC, Normal) secara adil tanpa memihak kelas yang jumlah fotonya lebih banyak.",
+                    "Nilai <strong>1,000</strong> = sempurna; <strong>0,249</strong> (E1) = sangat buruk (hampir semua ditebak SCC); <strong>0,538–0,543</strong> (E3/E6) = membaik jauh tapi belum cukup untuk klinis.",
+                ),
+                (
+                    "AUROC (Area Under ROC Curve)",
+                    "Mengukur kemampuan AI membedakan satu kelas dari kelas lainnya (0,50 = seperti lempar koin/tebak acak; 1,00 = pemisahan sempurna).",
+                    "Dipakai untuk melihat kelas mana yang paling sulit: pada E3, AUROC Normal tinggi (<strong>0,878</strong>), tetapi AUROC ACA masih rendah (<strong>0,545</strong>).",
+                ),
+                (
+                    "Bootstrap Klaster Pasien & p-value (Holm)",
+                    "Uji statistik (diulang 10.000 kali per klaster pasien dengan koreksi Holm) untuk memastikan selisih skor antar model benar-benar nyata, bukan kebetulan.",
+                    "Jika <strong>p Holm &lt; 0,05</strong> (seperti DANN: <code>0,0014*</code>), artinya efeknya terbukti signifikan secara statistik. Jika &gt; 0,05 (seperti SN/SA), artinya tidak terbukti berdampak.",
+                ),
+            ]
+        )
+
+    st.divider()
+    st.markdown("#### ⚡ Mengapa DANN Menambah 0 ms saat Inferensi?")
+    d_col1, d_col2 = st.columns(2)
+    with d_col1:
+        st.markdown(
+            """
+            <div class="ui-card" style="border-top:4px solid #D97706;">
+                <div class="ui-card-title">🏋️ Saat Pelatihan (Training — 03_train_experiment.py)</div>
+                <div style="font-size:0.85rem;color:#334155;line-height:1.55;">
+                    Skenario DANN (<code>E3, E4, E6, E8</code>) memasang cabang tambahan berupa
+                    <strong>Gradient Reversal Layer (GRL)</strong> + <code>Domain Classifier</code>
+                    (<strong>49.665 parameter</strong>) agar fitur <code>384-D</code> dari <em>backbone</em>
+                    <code>MobileViT-XS</code> menjadi tidak sensitif terhadap perbedaan domain <em>source</em> vs <em>target</em>.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    with d_col2:
+        st.markdown(
+            """
+            <div class="ui-card" style="border-top:4px solid #059669;">
+                <div class="ui-card-title">🚀 Saat Inferensi (Aplikasi Web Ini)</div>
+                <div style="font-size:0.85rem;color:#334155;line-height:1.55;">
+                    Cabang <code>Domain Classifier</code> <strong>dilepas / tidak dijalankan</strong>.
+                    Hanya <code>MobileViT-XS</code> + <code>Label Classifier (384 → 3)</code>
+                    (<strong>1.934.003 parameter</strong>) yang bekerja, sehingga kecepatan inferensi
+                    <em>model-only</em> tetap <strong>~11 ms</strong> di GPU NVIDIA L4 (identik dengan E1).
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    st.divider()
+    st.markdown("#### 🧠 Memahami BatchNorm & AdaBN Secara Mendalam (Dari Mana Angka-Angkanya Berasal?)")
+    st.markdown(
+        """
+        <div class="verdict-box">
+            <strong>❓ Pertanyaan yang sering muncul:</strong> <em>"BatchNorm itu sebenarnya apa? Angka yang disimpan itu berisi ciri gambar atau statistik? Dan didapat dari mana?"</em><br/>
+            Singkatnya: <strong>BatchNorm</strong> (<em>Batch Normalization</em>, Ioffe &amp; Szegedy, 2015) adalah lapisan yang menempel tepat setelah setiap lapisan konvolusi
+            di dalam <code>MobileViT-XS</code> (<code>Conv2d → BatchNorm2d → Aktivasi</code>). Angka utamanya adalah <strong>statistik (rata-rata &amp; sebaran) dari peta fitur hasil ekstraksi ciri</strong>, bukan piksel mentah dan bukan bobot bentuk sel.
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    bn_c1, bn_c2 = st.columns(2)
+    with bn_c1:
+        st.markdown(
+            """
+            <div class="ui-card" style="border-top:4px solid #0284C7;height:100%;">
+                <div class="ui-card-title">1️⃣ Dari Mana "Angka" BatchNorm Didapat?</div>
+                <div style="font-size:0.84rem;color:#334155;line-height:1.58;">
+                    Ketika sebuah foto jaringan paru masuk ke <code>MobileViT-XS</code>, lapisan konvolusi mengekstrak puluhan hingga ratusan
+                    <strong>peta fitur (<em>feature maps</em>)</strong> — misalnya kanal #1 mendeteksi tepi inti sel ungu, kanal #2 mendeteksi rongga kelenjar, kanal #3 mendeteksi tekstur stroma, dst.<br/><br/>
+                    Setiap lapisan <code>BatchNorm2d</code> menyimpan <strong>2 jenis angka berbeda</strong> untuk setiap kanal fitur:<br/>
+                    • <strong>Statistik Aktivasi Fitur (<code>running_mean</code> μ &amp; <code>running_var</code> σ²):</strong>
+                      Dihitung otomatis sebagai <em>rata-rata</em> dan <em>keragaman/sebaran</em> nilai hasil ekstraksi fitur saat kumpulan foto (<em>mini-batch</em>) lewat di masa pelatihan.
+                      Ini berfungsi sebagai <strong>"penggaris kalibrasi"</strong> agar angka tiap kanal berpusat di <code>0</code> dan seragam rentangnya.<br/>
+                    • <strong>Bobot Skala &amp; Geser (γ &amp; β):</strong>
+                      Dipelajari lewat <em>backpropagation</em> (sama seperti bobot konvolusi) untuk mengatur seberapa kuat tiap fitur dipakai menebak ACA/SCC/Normal.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    with bn_c2:
+        st.markdown(
+            """
+            <div class="ui-card" style="border-top:4px solid #059669;height:100%;">
+                <div class="ui-card-title">2️⃣ Mengapa Bikin E1 Runtuh &amp; Bagaimana AdaBN Memperbaikinya?</div>
+                <div style="font-size:0.84rem;color:#334155;line-height:1.58;">
+                    <strong>Masalah pada E1 (Baseline):</strong><br/>
+                    Saat dilatih di <strong>LC25000</strong> (<em>Source</em>), penggaris <code>μ_source</code> dan <code>σ²_source</code> yang tersimpan di dalam berkas model hanya cocok untuk kecerahan/warna/skala LC25000.
+                    Begitu foto <strong>LungHist700</strong> (<em>Target</em>) masuk, nilai fitur hasil ekstraksinya bergeser — tetapi E1 tetap mengukurnya pakai penggaris lama LC25000, sehingga hasil normalisasi melenceng dan <strong>99,7% foto salah ditebak sebagai SCC</strong>.<br/><br/>
+                    <strong>Cara Kerja AdaBN (<em>Adaptive Batch Normalization</em>, Li et al., 2017):</strong><br/>
+                    1. Ambil model E1 yang sudah selesai dilatih (<strong>bobot konvolusi, γ, β, dan kepala klasifikasi dibekukan / tidak dilatih ulang</strong>).<br/>
+                    2. Alirkan citra <strong>Target tanpa label</strong> melewati model (hanya <em>forward pass</em>).<br/>
+                    3. Perbarui <strong>hanya <code>running_mean</code> (μ) dan <code>running_var</code> (σ²)</strong> mengikuti statistik fitur citra Target!<br/>
+                    <em>Analogi:</em> Otak pembaca pola kanker tetap sama, kita hanya mengganti "penggaris kalibrasi" agar sesuai dengan kondisi laboratorium baru.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    st.markdown(
+        """
+        <div class="gloss-card" style="background:#F8FAFC;border-left:4px solid #0F4C81;">
+            <div class="gloss-term">📐 Rumus Singkat di Dalam Setiap Lapisan BatchNorm</div>
+            <div class="gloss-def">
+                Untuk setiap nilai fitur hasil ekstraksi <code>x</code> pada suatu kanal:
+                <strong>(1) Normalisasi pakai statistik:</strong> <code>x_norm = (x − μ) / √(σ² + ε)</code> &nbsp;→&nbsp;
+                <strong>(2) Skala ulang pakai bobot terlatih:</strong> <code>y = γ · x_norm + β</code>.<br/>
+                Pada <strong>AdaBN</strong>, yang diganti hanyalah <strong>μ</strong> dan <strong>σ²</strong> (statistik distribusi fitur dari citra target),
+                sedangkan <strong>γ</strong>, <strong>β</strong>, dan seluruh bobot konvolusi <code>MobileViT-XS</code> tetap utuh dari E1.
+                Inilah pula alasan mengapa saat <strong>GRL dimatikan (<code>E3, λ = 0</code>)</strong>, Macro-F1 tetap melonjak dari <strong>0,249 → 0,444</strong>:
+                citra target yang ikut mengalir di <em>batch</em> pelatihan otomatis memperbarui <strong>μ</strong> dan <strong>σ²</strong> di semua lapisan <code>BatchNorm</code>!
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.divider()
+    st.markdown("#### 🔬 Bedah Sumber Kenaikan DANN: Efek AdaBN vs GRL (`λ = 0`) — Kontrol Pasca-Hoc Subbab 4.7.5")
+    st.markdown(
+        """
+        <div class="verdict-box">
+            <strong>💡 Mengapa Macro-F1 E3 (DANN) melonjak dari 0,249 ke 0,538?</strong><br/>
+            Uji kontrol pasca-hoc pada <strong>Subbab 4.7.5 (Tabel L3.6)</strong> membuktikan bahwa kenaikan DANN berasal dari
+            <strong>dua mekanisme berbeda</strong>: mayoritas berasal dari <strong>penyesuaian statistik BatchNorm terhadap citra target</strong>
+            (bahkan ketika GRL dimatikan pada <code>λ = 0</code> atau lewat <strong>AdaBN</strong> tanpa latih ulang),
+            sementara <strong>GRL aktif</strong> tetap memberi tambahan kenaikan sekunder yang signifikan.
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    ab1, ab2, ab3 = st.columns(3)
+    ab1.markdown(
+        """
+        <div class="kpi-card" style="border-left-color:#0284C7;">
+            <div class="kpi-label">E3 (λ = 0) • GRL Dimatikan</div>
+            <div class="kpi-value">0,444 ± 0,030</div>
+            <div class="kpi-sub">Naik <strong>+0,196</strong> vs E1 (<em>p</em> = 0,0008). Menyumbang <strong>~67,7%</strong> kenaikan E3 hanya dari statistik <em>BatchNorm</em> bersama!</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    ab2.markdown(
+        """
+        <div class="kpi-card" style="border-left-color:#0F4C81;">
+            <div class="kpi-label">E3 Penuh • GRL Diaktifkan</div>
+            <div class="kpi-value">0,538 ± 0,013</div>
+            <div class="kpi-sub">Tambahan signifikan <strong>+0,094</strong> vs λ = 0 (<em>p</em> = 0,0136; <strong>~32,3%</strong>). AUROC Normal naik <code>0,789 → 0,878</code> &amp; F1 ACA <code>0,287 → 0,408</code>.</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    ab3.markdown(
+        """
+        <div class="kpi-card" style="border-left-color:#059669;">
+            <div class="kpi-label">E1 + AdaBN Target Murni</div>
+            <div class="kpi-value">0,561 ± 0,009</div>
+            <div class="kpi-sub">Naik <strong>+0,312</strong> vs E1 <strong>tanpa melatih ulang bobot</strong>! Bahkan meraih <strong>AUROC ACA tertinggi (0,672</strong> vs 0,545 pada E3).</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.pyplot(charts.plot_dann_decomposition(), width="stretch")
+    st.markdown(
+        """
+        <div class="chart-guide">
+            <strong>Cara membaca grafik:</strong><br/>
+            • <strong>E1 → E3 (λ = 0):</strong> Mematikan GRL tetap menaikkan Macro-F1 dari <strong>0,249 → 0,444</strong> (+0,196), membuktikan besarnya efek adaptasi statistik <em>BatchNorm</em> saat citra target ikut mengalir di pelatihan.<br/>
+            • <strong>E3 (λ = 0) → E3 Penuh:</strong> Mengaktifkan GRL memberi dorongan lanjutan yang signifikan sebesar <strong>+0,094</strong> (<em>p</em> = 0,0136) hingga <strong>0,538</strong>.<br/>
+            • <strong>AdaBN Mixed (0,508) &amp; AdaBN Target (0,561):</strong> Hanya memperbarui rata-rata &amp; varians <em>BatchNorm</em> pada bobot E1 tanpa melatih ulang — tidak berbeda signifikan dari E3 (masing-masing <em>p</em> = 0,545 dan <em>p</em> = 0,640), namun perlu dicatat bukan bukti kesetaraan formal (tanpa uji TOST).<br/>
+            <em>Catatan Metodologis:</em> Seluruh uji kontrol ini bersifat <strong>pasca-hoc eksploratori</strong> (di luar dua keluarga koreksi Holm faktorial utama), dan proporsi 67,7% vs 32,3% bersifat <strong>sekuensial</strong>.
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.divider()
+    st.markdown("#### 🗺️ Diagram Alur Sistem & Blueprint Antarmuka")
+    alur_png = DOCS_DIR / "alur_sistem_streamlit.png"
+    wf_png = DOCS_DIR / "wireframe_tampilan_aplikasi.png"
+    if alur_png.is_file() or wf_png.is_file():
+        img_c1, img_c2 = st.columns(2)
+        if alur_png.is_file():
+            with img_c1:
+                st.image(str(alur_png), caption="Gambar 1. Diagram Alur Proses End-to-End Aplikasi Streamlit", width="stretch")
+        if wf_png.is_file():
+            with img_c2:
+                st.image(str(wf_png), caption="Gambar 2. Peta Antarmuka (UI Blueprint) 4 Tab Aplikasi Web", width="stretch")
+
+    st.divider()
+    st.markdown("#### ⚠️ 7 Batasan Penelitian Utama (Transparansi Akademik)")
+    limitations = [
+        ("1. Pergeseran Domain Multifaktor", "LC25000 dan LungHist700 berbeda institusi, pemindai, resolusi, rasio aspek, perbesaran, dan prior kelas."),
+        ("2. Ukuran Sampel Target Kecil", "Hanya 45 pasien (13 pasien Normal); CI 95% lebar (±0,07–0,09) dan heterogen antar-rotasi pasien."),
+        ("3. Asimetri Metode (UDA vs DG)", "DANN memanfaatkan citra target tanpa label dari 30 pasien adaptasi, sedangkan SN dan SA tidak memakai data target."),
+        ("4. Mekanisme BatchNorm & Variasi Jadwal λ", "Efek BatchNorm sudah diurai secara eksploratori lewat kontrol AdaBN dan E3 (λ = 0) pada Subbab 4.7.5, namun belum diuji variasi jadwal λ maupun penggantian BatchNorm dengan GroupNorm/LayerNorm."),
+        ("5. Satu Metode per Faktor", "Penelitian hanya menguji Macenko v4.1 (satu referensi), HED-light (satu rentang), dan satu arsitektur (MobileViT-XS)."),
+        ("6. Kelas Adenocarcinoma (ACA) Belum Teratasi", "AUROC ACA hanya 0,55–0,58; kinerja terbaik (0,543) belum layak untuk penggunaan klinis."),
+        ("7. Pengukuran Efisiensi GPU Tunggal", "Latensi resmi diukur pada GPU NVIDIA L4, belum pada perangkat edge atau seluler sungguhan."),
+    ]
+    for i in range(0, len(limitations), 2):
+        lc1, lc2 = st.columns(2)
+        for col, (title, body) in zip((lc1, lc2), limitations[i : i + 2]):
+            col.markdown(
+                f"""
+                <div class="gloss-card">
+                    <div class="gloss-term">{title}</div>
+                    <div class="gloss-def">{body}</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
