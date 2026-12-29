@@ -5,6 +5,7 @@ pipeline Macenko Stain Normalization v4.1, dan dasbor hasil 240 run V3.
 """
 from __future__ import annotations
 
+import importlib
 import json
 from pathlib import Path
 
@@ -14,6 +15,22 @@ import streamlit as st
 from PIL import Image
 
 from src import charts, macenko, validator
+
+
+def _ensure_fresh_module(mod):
+    """Muat ulang modul lokal jika berkas di disk berubah (mencegah cache basi di Streamlit Cloud)."""
+    mod_file = getattr(mod, "__file__", None)
+    if not mod_file:
+        return mod
+    mtime = Path(mod_file).stat().st_mtime
+    if getattr(mod, "_st_loaded_mtime", None) != mtime:
+        mod = importlib.reload(mod)
+        mod._st_loaded_mtime = mtime
+    return mod
+
+
+charts = _ensure_fresh_module(charts)
+validator = _ensure_fresh_module(validator)
 from src.model import (
     ALL_SCENARIOS,
     CLASS_COLORS,
@@ -71,7 +88,7 @@ st.markdown(
     <style>
     /* Tata letak global */
     .block-container {
-        padding-top: 1.25rem;
+        padding-top: 2.8rem;
         padding-bottom: 2.5rem;
         max-width: 1320px;
     }
@@ -210,7 +227,9 @@ st.markdown(
     .meta-row {
         display: flex;
         justify-content: space-between;
-        padding: 0.34rem 0;
+        align-items: flex-start;
+        gap: 0.9rem;
+        padding: 0.36rem 0;
         border-bottom: 1px dashed #E2E8F0;
         font-size: 0.84rem;
     }
@@ -220,6 +239,7 @@ st.markdown(
     .meta-key {
         color: #64748B;
         font-weight: 600;
+        flex-shrink: 0;
     }
     .meta-val {
         color: #0F172A;
