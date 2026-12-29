@@ -615,8 +615,8 @@ st.markdown(
         <div class="step-item">
             <div class="step-num">3</div>
             <div>
-                <div class="step-title">Eksplorasi Warna &amp; Dasbor</div>
-                <div class="step-desc">Buka <strong>Tab 2</strong> untuk bedah pewarnaan Macenko, <strong>Tab 3</strong> untuk hasil 240 run, dan <strong>Tab 4</strong> untuk glosarium.</div>
+                <div class="step-title">Eksplorasi Warna, Dataset &amp; Dasbor</div>
+                <div class="step-desc">Buka <strong>Tab 2</strong> untuk bedah Macenko, <strong>Tab 3</strong> hasil 240 run, <strong>Tab 4</strong> alur dataset &amp; bobot, dan <strong>Tab 5</strong> panduan.</div>
             </div>
         </div>
     </div>
@@ -807,14 +807,15 @@ if rgb_224 is not None:
 is_upload_blocked = upload_validation is not None and (not upload_validation.is_valid)
 
 # ---------------------------------------------------------------------------
-# 4 TAB UTAMA
+# 5 TAB UTAMA
 # ---------------------------------------------------------------------------
-tab1, tab2, tab3, tab4 = st.tabs(
+tab1, tab2, tab3, tab4, tab5 = st.tabs(
     [
         "🔬 1. Simulasi & Perbandingan (E1–E8)",
         "🎨 2. Bedah Warna Macenko H&E",
         "📊 3. Dasbor Hasil Skripsi (240 Run)",
-        "🧭 4. Panduan, Alur & Batasan",
+        "🧬 4. Dataset & Alur End-to-End",
+        "🧭 5. Panduan, BatchNorm & Batasan",
     ]
 )
 
@@ -1511,9 +1512,207 @@ with tab3:
         ]
         st.dataframe(eff_show, width="stretch", hide_index=True)
 
-# ================= TAB 4 =================
+# ================= TAB 4: DATASET & ALUR END-TO-END =================
 with tab4:
-    st.markdown("### 🧭 Panduan Orang Awam, Kamus Istilah & Alur Sistem")
+    st.markdown("### 🧬 Detail Dataset, Proses Pelatihan & Asal Usul Pembobotan (End-to-End)")
+    st.markdown(
+        """
+        <div class="verdict-box">
+            <strong>🗺️ Peta Lengkap dari Awal hingga Prediksi:</strong> Halaman ini menjelaskan secara runtut
+            <strong>dari mana foto jaringan berasal</strong>, bagaimana data disaring agar bebas kebocoran (<em>data leakage</em>),
+            bagaimana model dilatih hingga melahirkan <strong>240 berkas bobot checkpoint (<code>best_model.pt</code>)</strong>,
+            serta <strong>bagaimana bobot tersebut dipakai saat melakukan prediksi langsung di Tab 1</strong>.
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown("#### 1. Profil & Perbandingan 2 Dataset Penelitian (Source vs Target)")
+    ds1, ds2 = st.columns(2, gap="medium")
+    with ds1:
+        st.markdown(
+            """
+            <div class="ui-card" style="border-top:4px solid #64748B;height:100%;">
+                <div class="ui-card-title">🟦 Source Domain — LC25000 (Data Latih &amp; Uji Internal)</div>
+                <div class="meta-row"><span class="meta-key">Sumber / Institusi</span><span class="meta-val">Borkowski et al. (2019) — James A. Haley Veterans' Hospital, AS</span></div>
+                <div class="meta-row"><span class="meta-key">Data Awal (3 Kelas Paru)</span><span class="meta-val">15.000 citra (banyak duplikat hasil augmentasi)</span></div>
+                <div class="meta-row"><span class="meta-key">Setelah Filter <code>group_id</code></span><span class="meta-val"><strong>740 citra unik</strong> (anti-<em>data leakage</em>)</span></div>
+                <div class="meta-row"><span class="meta-key">Rincian 3 Kelas</span><span class="meta-val">243 ACA • 248 SCC • 249 Normal (<em>Benign</em>)</span></div>
+                <div class="meta-row"><span class="meta-key">Resolusi &amp; Rasio Asli</span><span class="meta-val">768 × 768 px (1:1) → 224 × 224 px</span></div>
+                <div class="meta-row"><span class="meta-key">Pembagian Data (80:20)</span><span class="meta-val"><strong>592</strong> Train Pool (5-Fold CV) + <strong>148</strong> Held-out Test</span></div>
+                <div style="margin-top:0.55rem;padding:0.48rem 0.65rem;background:#F8FAFC;border-left:3px solid #64748B;border-radius:6px;font-size:0.79rem;color:#334155;line-height:1.45;">
+                    <strong>Kenapa disaring dari 15.000 menjadi 740?</strong> LC25000 aslinya hasil perbanyakan (augmentasi) dari sedikit foto asli.
+                    Jika dibagi acak, versi putar/geser dari foto yang sama bisa masuk ke latih &amp; uji sekaligus (curang/<em>leakage</em>).
+                    Pemakaian <code>group_id</code> (<em>LC25000-clean</em>) mengambil 1 wakil unik per kelompok agar evaluasi jujur.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    with ds2:
+        st.markdown(
+            """
+            <div class="ui-card" style="border-top:4px solid #0D9488;height:100%;">
+                <div class="ui-card-title">🟩 Target Domain — LungHist700 (Uji Lintas Rumah Sakit)</div>
+                <div class="meta-row"><span class="meta-key">Sumber / Institusi</span><span class="meta-val">Diosdado et al. (2024) — Hosp. Clínico Univ. Valladolid, Spanyol</span></div>
+                <div class="meta-row"><span class="meta-key">Total Data Klinis Riil</span><span class="meta-val"><strong>691 citra</strong> dari <strong>45 pasien</strong> (tanpa augmentasi buatan)</span></div>
+                <div class="meta-row"><span class="meta-key">Pemetaan Kelas</span><span class="meta-val">7 subkelas diferensiasi → <strong>3 superclass</strong> (ACA, SCC, Normal)</span></div>
+                <div class="meta-row"><span class="meta-key">Rincian 3 Kelas</span><span class="meta-val">280 ACA (21 psn) • 260 SCC (21 psn) • 151 Normal (13 psn)</span></div>
+                <div class="meta-row"><span class="meta-key">Resolusi &amp; Perbesaran</span><span class="meta-val">1600 × 1200 px (4:3) • 20× (359) &amp; 40× (332)</span></div>
+                <div class="meta-row"><span class="meta-key">Split Pasien (3 Rotasi)</span><span class="meta-val">Tiap rotasi: ±30 psn Adaptasi (tanpa label) + ±15 psn Uji <em>Inductive</em></span></div>
+                <div style="margin-top:0.55rem;padding:0.48rem 0.65rem;background:#F0FDFA;border-left:3px solid #0D9488;border-radius:6px;font-size:0.79rem;color:#334155;line-height:1.45;">
+                    <strong>Kenapa dibagi per pasien (3 rotasi)?</strong> Satu pasien punya banyak foto mirip. Dengan <em>StratifiedGroupKFold</em> 3 rotasi,
+                    pasien ujian (<em>inductive</em>) tidak pernah disentuh saat pelatihan DANN, namun seluruh 691 citra tetap selesai diuji secara bergiliran.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    st.pyplot(charts.plot_dataset_distribution(), width="stretch")
+    st.markdown(
+        """
+        <div class="chart-guide">
+            <strong>Cara membaca grafik:</strong> <strong>Kiri:</strong> Dataset <em>Source</em> (LC25000) sangat seimbang (~33% per kelas),
+            sedangkan <em>Target</em> (LungHist700) lebih sedikit pada kelas Normal (151 citra / 13 pasien).
+            <strong>Kanan:</strong> Alur penyaringan ketat dari 15.000 citra awal menjadi 740 citra unik (592 latih 5-fold + 148 uji),
+            kemudian diuji silang ke 691 citra klinis LungHist700.
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.divider()
+    st.markdown("#### 2. Alur Proses End-to-End (6 Tahap: Dari Foto Mentah Hingga Prediksi di Web)")
+    e2e_steps = [
+        (
+            "Tahap 1 • Kurasi & Anti-Leakage",
+            "#64748B",
+            "LC25000 disaring lewat <code>group_id</code> (15.000 → 740 citra unik) lalu dibagi 80:20 (592 Train Pool, 148 Held-out Test). "
+            "LungHist700 (691 citra, 45 pasien) dipetakan ke 3 kelas dan dibagi 3 rotasi berbasis pasien.",
+        ),
+        (
+            "Tahap 2 • Praproses & Faktor SN/SA",
+            "#0284C7",
+            "Semua citra diubah ke <code>224 × 224</code> px RGB. Skenario <strong>SN</strong> (E2, E4, E7, E8) menjalankan normalisasi warna "
+            "<strong>Macenko v4.1</strong>. Saat pelatihan, data <em>source</em> diberi augmentasi flip + rotasi ±15° dan (untuk <strong>SA</strong>: E5–E8) "
+            "variasi warna <strong>HED-light</strong> [−0,05; 0,05].",
+        ),
+        (
+            "Tahap 3 • Pelatihan di GPU NVIDIA L4",
+            "#7C3AED",
+            "<code>MobileViT-XS</code> dimulai dari bobot awal <strong>ImageNet-1K</strong>, lalu dilatih <strong>30 epoch</strong> "
+            "(optimizer <code>AdamW</code>, <em>Cosine Annealing</em>, batch 16, AMP fp16). Skenario <strong>DANN</strong> (E3, E4, E6, E8) "
+            "memakai <em>dual-stream</em>: 16 citra source berlabel + 16 citra target tanpa label + GRL (<code>λp</code> naik 0 → 1).",
+        ),
+        (
+            "Tahap 4 • Lahirnya 240 Checkpoint (.pt)",
+            "#D97706",
+            "Di akhir setiap epoch (1–30), model dinilai pada <em>validation fold</em> <strong>source</strong> — <strong>label target tidak pernah dilihat</strong>! "
+            "Bobot dengan Macro-F1 validasi source tertinggi disimpan sebagai berkas <code>best_model.pt</code>. Total dari 8 skenario, 5 fold, 3 seed, dan 3 rotasi lahir <strong>240 checkpoint</strong>.",
+        ),
+        (
+            "Tahap 5 • Evaluasi Resmi Bab IV (Tab 3)",
+            "#0F4C81",
+            "Untuk angka resmi skripsi di <strong>Tab 3</strong>, probabilitas prediksi dari kelima model fold digabungkan menjadi "
+            "<strong>5-fold probability ensemble</strong> per seed pada 148 uji source &amp; 691 uji target <em>inductive</em>, lalu dirata-ratakan lintas "
+            "3 seed (42, 123, 456) dan diuji <em>Bootstrap</em> klaster pasien (B = 10.000).",
+        ),
+        (
+            "Tahap 6 • Prediksi Live di Web Ini (Tab 1)",
+            "#059669",
+            "Agar aplikasi web ringan dan cepat di CPU, dipilih <strong>1 checkpoint representatif</strong> per skenario (<code>models/E1.pt</code>–<code>E8.pt</code>, ~7,5–7,7 MB) "
+            "yang F1 targetnya paling dekat dengan rata-rata Bab IV. Saat Anda memilih/mengunggah foto, bobot <code>.pt</code> itu melakukan <em>forward pass</em> nyata → <code>Softmax</code> → keluar peluang % ACA, SCC, Normal!",
+        ),
+    ]
+    for row_start in range(0, len(e2e_steps), 3):
+        cols_e2e = st.columns(3)
+        for col, (etitle, ecol, ebody) in zip(cols_e2e, e2e_steps[row_start : row_start + 3]):
+            col.markdown(
+                f"""
+                <div class="ui-card" style="border-top:4px solid {ecol};height:100%;">
+                    <div class="ui-card-title" style="color:{ecol};">{etitle}</div>
+                    <div style="font-size:0.82rem;color:#334155;line-height:1.52;">{ebody}</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+    st.divider()
+    st.markdown("#### 3. Asal Usul Pembobotan & Beda Cara Prediksi (Tab 1 vs Tab 3)")
+    diff_c1, diff_c2 = st.columns(2, gap="medium")
+    with diff_c1:
+        st.markdown(
+            """
+            <div class="ui-card" style="border-left:5px solid #059669;height:100%;">
+                <div class="ui-card-title" style="color:#059669;">🔬 Prediksi Langsung di Tab 1 (Inferensi Real-Time)</div>
+                <div style="font-size:0.84rem;color:#334155;line-height:1.58;">
+                    <strong>Apakah prediksi Tab 1 dirata-ratakan dengan akurasi? TIDAK!</strong><br/>
+                    1. Aplikasi memuat bobot asli <code>models/E1.pt</code> s.d. <code>E8.pt</code> hasil pelatihan V3 (mode <code>eval()</code>, tanpa cabang <code>Domain Classifier</code>).<br/>
+                    2. Citra 224×224 (asli atau hasil Macenko untuk E2/E4/E7/E8) dinormalisasi ke skala ImageNet lalu masuk ke <code>MobileViT-XS</code>.<br/>
+                    3. Keluaran 3 angka mentah (<em>logits</em>) diubah lewat fungsi <strong>Softmax</strong> menjadi persentase keyakinan (total 100%) untuk <code>ACA</code>, <code>SCC</code>, dan <code>Normal</code>.<br/>
+                    4. Kelas dengan persentase tertinggi menjadi <strong>Prediksi Akhir</strong>. Status <code>✓ COCOK / ✗ MELESET</code> dicek langsung terhadap <em>Ground Truth</em> sampel.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    with diff_c2:
+        st.markdown(
+            """
+            <div class="ui-card" style="border-left:5px solid #0F4C81;height:100%;">
+                <div class="ui-card-title" style="color:#0F4C81;">📊 Statistik Resmi di Tab 3 (Agregasi Penuh 240 Run)</div>
+                <div style="font-size:0.84rem;color:#334155;line-height:1.58;">
+                    <strong>Dari mana angka Macro-F1 &amp; Bootstrap di Tab 3 berasal?</strong><br/>
+                    1. Angka di Tab 3 <strong>bukan</strong> dihitung dari 1 gambar di web, melainkan dibaca langsung dari berkas CSV hasil evaluasi resmi <strong>240 run</strong> eksperimen V3 di GPU NVIDIA L4.<br/>
+                    2. Setiap seed menggabungkan probabilitas <strong>5 model fold (5-fold ensemble)</strong> pada seluruh 691 citra uji <em>inductive</em>, lalu dirangkum sebagai rata-rata ± SD lintas 3 seed.<br/>
+                    3. Karena itu, 1 checkpoint representatif di Tab 1 dipakai untuk <em>demonstrasi langsung</em>, sedangkan kesimpulan ilmiah skripsi tetap mengacu penuh pada <strong>agregasi 240 run di Tab 3</strong>.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    st.markdown("#### 4. Jejak Asal 8 Berkas Bobot Checkpoint Aktif di Aplikasi Web (`models/*.pt`)")
+    st.caption(
+        "Tabel berikut dibaca langsung dari `models/models_manifest.json` untuk menunjukkan secara transparan "
+        "dari seed, fold, rotasi, dan epoch mana masing-masing berkas bobot `.pt` berasal serta kecocokannya dengan rata-rata resmi Bab IV."
+    )
+    if manifest:
+        rows_trace = []
+        for sc_k, mv in sorted(manifest.items()):
+            rows_trace.append(
+                {
+                    "Skenario": sc_k,
+                    "Berkas Bobot": f"{sc_k}.pt ({fmt_id(mv['size_mb'], 2)} MB)",
+                    "Seed": mv["seed"],
+                    "Fold": mv["fold"],
+                    "Rotasi": "-" if mv["rotation"] is None else f"Rotasi {mv['rotation']}",
+                    "Epoch Terbaik": f"Epoch {mv['best_epoch']}/30",
+                    "Val F1 Source": fmt_id(mv["val_f1_source"], 3),
+                    "Target F1 Run Ini": fmt_id(mv["run_target_f1"], 3),
+                    "Rata-rata Bab IV": fmt_id(mv["official_mean_target_f1"], 3),
+                    "SHA-256 (8-hex)": str(mv.get("sha256", ""))[:8],
+                }
+            )
+        st.dataframe(pd.DataFrame(rows_trace), width="stretch", hide_index=True)
+
+    st.divider()
+    st.markdown("#### 5. Diagram Alur Sistem & Peta Antarmuka Aplikasi")
+    alur_png = DOCS_DIR / "alur_sistem_streamlit.png"
+    wf_png = DOCS_DIR / "wireframe_tampilan_aplikasi.png"
+    if alur_png.is_file() or wf_png.is_file():
+        img_c1, img_c2 = st.columns(2)
+        if alur_png.is_file():
+            with img_c1:
+                st.image(str(alur_png), caption="Gambar 1. Diagram Alur Proses End-to-End Aplikasi Streamlit", width="stretch")
+        if wf_png.is_file():
+            with img_c2:
+                st.image(str(wf_png), caption="Gambar 2. Peta Antarmuka Awal (UI Blueprint) Aplikasi Web", width="stretch")
+
+# ================= TAB 5: PANDUAN, BATCHNORM & BATASAN =================
+with tab5:
+    st.markdown("### 🧭 Panduan Orang Awam, Kamus Istilah, BatchNorm & Batasan")
 
     st.markdown(
         """
@@ -1851,19 +2050,6 @@ with tab4:
         """,
         unsafe_allow_html=True,
     )
-
-    st.divider()
-    st.markdown("#### 🗺️ Diagram Alur Sistem & Blueprint Antarmuka")
-    alur_png = DOCS_DIR / "alur_sistem_streamlit.png"
-    wf_png = DOCS_DIR / "wireframe_tampilan_aplikasi.png"
-    if alur_png.is_file() or wf_png.is_file():
-        img_c1, img_c2 = st.columns(2)
-        if alur_png.is_file():
-            with img_c1:
-                st.image(str(alur_png), caption="Gambar 1. Diagram Alur Proses End-to-End Aplikasi Streamlit", width="stretch")
-        if wf_png.is_file():
-            with img_c2:
-                st.image(str(wf_png), caption="Gambar 2. Peta Antarmuka (UI Blueprint) 4 Tab Aplikasi Web", width="stretch")
 
     st.divider()
     st.markdown("#### ⚠️ 7 Batasan Penelitian Utama (Transparansi Akademik)")

@@ -414,3 +414,63 @@ def plot_dann_decomposition() -> plt.Figure:
     fig.tight_layout()
     return fig
 
+
+def plot_dataset_distribution() -> plt.Figure:
+    """Perbandingan distribusi 3 kelas pada Source (LC25000, n=740) vs Target (LungHist700, n=691)."""
+    classes = ["ACA\n(Adenocarcinoma)", "SCC\n(Squamous Cell)", "Normal\n(Paru Jinak)"]
+    src_counts = [243, 248, 249]  # Total 740 citra unik berbasis group_id
+    tgt_counts = [280, 260, 151]  # Total 691 citra (45 pasien)
+    tgt_patients = [21, 21, 13]   # 9 pasien punya >1 kelas
+
+    x = np.arange(len(classes))
+    w = 0.35
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.2, 4.05), dpi=140, facecolor="#FFFFFF")
+
+    # Panel kiri: Jumlah citra per kelas
+    _style_ax(ax1)
+    b1 = ax1.bar(x - w / 2, src_counts, w, color="#64748B", alpha=0.9, label="Source: LC25000 (740 citra unik)", zorder=3)
+    b2 = ax1.bar(x + w / 2, tgt_counts, w, color="#0D9488", alpha=0.92, label="Target: LungHist700 (691 citra)", zorder=3)
+
+    for b, v in zip(b1, src_counts):
+        pct = v / sum(src_counts) * 100.0
+        ax1.text(b.get_x() + b.get_width() / 2, v + 7, f"{v}\n({fmt_id(pct, 1)}%)", ha="center", va="bottom", fontsize=7.6, color=TEXT_MUTED, fontweight="bold")
+    for b, v, p_n in zip(b2, tgt_counts, tgt_patients):
+        pct = v / sum(tgt_counts) * 100.0
+        ax1.text(b.get_x() + b.get_width() / 2, v + 7, f"{v}\n({fmt_id(pct, 1)}%)\n{p_n} psn", ha="center", va="bottom", fontsize=7.4, color=TEXT_DARK, fontweight="bold")
+
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(classes, fontsize=8.4, fontweight="bold", color=TEXT_DARK)
+    ax1.set_ylim(0, 355)
+    ax1.set_ylabel("Jumlah Citra", fontsize=9.2, fontweight="bold", color=TEXT_DARK)
+    ax1.set_title("Distribusi Kelas: Source vs Target", fontsize=10.0, fontweight="bold", color=DANN_COLOR, pad=10)
+    ax1.legend(loc="upper right", frameon=True, facecolor="#F8FAFC", edgecolor="#E2E8F0", fontsize=7.8)
+
+    # Panel kanan: Ringkasan penyaringan & pembagian data
+    _style_ax(ax2)
+    stages = [
+        "LC25000\nAwal (3 kls)",
+        "LC25000\nUnik (group_id)",
+        "Train Pool\n(5-Fold CV)",
+        "Held-out\nTest Source",
+        "LungHist700\nTarget (45 psn)",
+    ]
+    vals = [15000, 740, 592, 148, 691]
+    bar_cols = ["#CBD5E1", "#64748B", "#0284C7", "#0F4C81", "#0D9488"]
+    # Gunakan skala log ringan agar 15.000 dan 148 sama-sama terbaca jelas
+    xs = np.arange(len(stages))
+    bars2 = ax2.bar(xs, vals, width=0.56, color=bar_cols, alpha=0.92, zorder=3)
+    ax2.set_yscale("log")
+    ax2.set_ylim(50, 45000)
+    for b, v in zip(bars2, vals):
+        lbl = f"{v:,}".replace(",", ".")
+        ax2.text(b.get_x() + b.get_width() / 2, v * 1.18, lbl, ha="center", va="bottom", fontsize=8.2, fontweight="bold", color=TEXT_DARK)
+    ax2.set_xticks(xs)
+    ax2.set_xticklabels(stages, fontsize=7.8, fontweight="bold", color=TEXT_DARK)
+    ax2.set_ylabel("Jumlah Citra (Skala Log)", fontsize=9.2, fontweight="bold", color=TEXT_DARK)
+    ax2.set_title("Alur Penyaringan Anti-Leakage & Split Data", fontsize=10.0, fontweight="bold", color=DANN_COLOR, pad=10)
+
+    fig.tight_layout()
+    return fig
+
+
