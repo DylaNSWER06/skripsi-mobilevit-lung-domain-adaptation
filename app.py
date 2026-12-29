@@ -13,7 +13,7 @@ import pandas as pd
 import streamlit as st
 from PIL import Image
 
-from src import charts, macenko
+from src import charts, macenko, validator
 from src.model import (
     ALL_SCENARIOS,
     CLASS_COLORS,
@@ -531,6 +531,33 @@ def render_feature_chips(sn: bool, sa: bool, dann: bool) -> str:
     return '<div class="chip-row">' + "".join(chips) + "</div>"
 
 
+def render_validation_checklist(val_res: validator.ValidationResult) -> str:
+    rows_html = []
+    for chk in val_res.checks:
+        if chk.passed:
+            pill = '<span class="status-pill status-ok">✓ LOLOS</span>'
+            bd = "#BBF7D0"
+            bg = "#F0FDF4"
+        else:
+            pill = '<span class="status-pill status-bad">✗ GAGAL</span>'
+            bd = "#FECDD3"
+            bg = "#FFF1F2"
+        rows_html.append(
+            f'<div style="background:{bg};border:1px solid {bd};border-radius:9px;padding:0.55rem 0.75rem;margin-bottom:0.45rem;">'
+            f'  <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.2rem;">'
+            f'    <span style="font-weight:700;font-size:0.84rem;color:#0F172A;">{chk.name}</span>'
+            f'    {pill}'
+            f'  </div>'
+            f'  <div style="font-size:0.78rem;color:#334155;line-height:1.4;">'
+            f'    <strong>Hasil:</strong> <code>{chk.value_str}</code> &nbsp;|&nbsp; '
+            f'    <strong>Syarat:</strong> <code>{chk.rule_str}</code><br/>'
+            f'    {chk.detail}'
+            f'  </div>'
+            f'</div>'
+        )
+    return "".join(rows_html)
+
+
 # ---------------------------------------------------------------------------
 # HEADER UTAMA + PANDUAN CEPAT
 # ---------------------------------------------------------------------------
@@ -647,6 +674,8 @@ with st.sidebar:
     pil_input = None
     true_label_short = None
 
+    sidebar_upload_status = None
+    uploaded_name = None
     if source_mode == "Galeri Sampel Uji Bawaan":
         samples = get_sample_manifest()
         if samples:
@@ -695,11 +724,19 @@ with st.sidebar:
         uploaded = st.file_uploader(
             "Unggah citra histopatologi H&E (.jpg/.jpeg/.png)",
             type=["jpg", "jpeg", "png"],
-            help="Citra akan otomatis diubah ukurannya ke 224×224 piksel RGB.",
+            help=(
+                "Hanya menerima citra mikroskop jaringan berpewarnaan H&E (ungu–merah muda, brightfield). "
+                "Citra non-histopatologi akan otomatis ditolak sebelum inferensi."
+            ),
         )
+        sidebar_upload_status = st.empty()
         if uploaded is not None:
-            pil_input = Image.open(uploaded).convert("RGB")
-            st.success("Citra berhasil dimuat! Lihat hasil prediksi di Tab 1.")
+            uploaded_name = uploaded.name
+            try:
+                pil_input = Image.open(uploaded).convert("RGB")
+            except Exception:
+                pil_input = None
+                sidebar_upload_status.error("Berkas gagal dibaca sebagai citra RGB yang valid.")
 
     st.divider()
     st.markdown("#### Langkah 2 — Pilih Skenario Model")
@@ -745,12 +782,29 @@ with st.sidebar:
         st.caption(f"⚙️ Status: `{len(manifest)}` bobot checkpoint V3 siap (`eval()` CPU).")
 
 # ---------------------------------------------------------------------------
-# SIAPKAN PREPROSES & INFERENSI SEKALI (EFISIEN DENGAN CACHE)
+# SIAPKAN PREPROSES, VALIDASI UNGGAHAN H&E & CACHE MACENKO
 # ---------------------------------------------------------------------------
 rgb_224 = resize_to_224(pil_input) if pil_input is not None else None
 macenko_cache = None
+upload_validation: validator.ValidationResult | None = None
 if rgb_224 is not None:
     macenko_cache = compute_macenko_result(rgb_224)
+    if selected_sample is None:
+        upload_validation = validator.validate_he_histopathology(
+            rgb_224, pil_input.size, macenko_cache
+        )
+        if sidebar_upload_status is not None:
+            if upload_validation.is_valid:
+                sidebar_upload_status.success(
+                    "✅ Lolos validasi histopatologi H&E (6/6 kriteria). Lihat prediksi di Tab 1."
+                )
+            else:
+                n_fail = len(upload_validation.failed_reasons)
+                sidebar_upload_status.error(
+                    f"🚫 Citra ditolak ({n_fail}/6 kriteria gagal). Bukan citra histopatologi H&E yang valid — lihat rincian di Tab 1."
+                )
+
+is_upload_blocked = upload_validation is not None and (not upload_validation.is_valid)
 
 # ---------------------------------------------------------------------------
 # 4 TAB UTAMA
@@ -768,6 +822,57 @@ tab1, tab2, tab3, tab4 = st.tabs(
 with tab1:
     if rgb_224 is None:
         st.info("👈 Silakan pilih citra dari **Galeri Sampel** di sidebar kiri atau unggah citra H&E Anda untuk memulai simulasi.")
+    elif is_upload_blocked:
+        st.markdown(
+            f"""
+            <div style="background:#FFF1F2;border:1px solid #FECDD3;border-left:6px solid #E11D48;border-radius:12px;padding:1rem 1.2rem;margin-bottom:1rem;">
+                <div style="font-size:1.05rem;font-weight:800;color:#9F1239;margin-bottom:0.25rem;">
+                    🚫 Citra Unggahan Ditolak — Tidak Terdeteksi sebagai Histopatologi H&amp;E
+                </div>
+                <div style="font-size:0.88rem;color:#881337;line-height:1.5;">
+                    {upload_validation.summary}
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        rej_l, rej_r = st.columns([0.95, 1.45], gap="large")
+        with rej_l:
+            st.image(pil_input, width="stretch")
+            st.markdown(
+                f"""
+                <div class="ui-card" style="margin-top:0.5rem;">
+                    <div class="ui-card-title">📋 Informasi Berkas Unggahan</div>
+                    <div class="meta-row"><span class="meta-key">Nama Berkas</span><span class="meta-val"><code>{uploaded_name or '-'}</code></span></div>
+                    <div class="meta-row"><span class="meta-key">Dimensi Asli</span><span class="meta-val">{pil_input.size[0]} × {pil_input.size[1]} px</span></div>
+                    <div class="meta-row"><span class="meta-key">Status Validasi</span><span class="meta-val" style="color:#E11D48;">Ditolak (Inferensi Diblokir)</span></div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            st.info(
+                "**💡 Saran:** Unggah foto mikroskop jaringan paru berpewarnaan **H&E** "
+                "(dominan ungu–merah muda dengan pencahayaan *brightfield*), atau coba sampel resmi pada "
+                "**Galeri Sampel Uji Bawaan** di sidebar kiri."
+            )
+
+        with rej_r:
+            st.markdown("#### 🔍 Rincian 6 Pemeriksaan Gerbang Validasi H&E")
+            st.markdown(render_validation_checklist(upload_validation), unsafe_allow_html=True)
+            st.markdown(
+                """
+                <div class="chart-guide">
+                    <strong>Mengapa pembatasan ini diperlukan?</strong> Model klasifikasi 3 kelas (<em>Softmax</em>) secara matematis
+                    selalu memaksa memilih salah satu dari <strong>ACA, SCC, atau Normal</strong> untuk gambar apa pun — bahkan foto selfie,
+                    tangkapan layar, atau X-ray. Gerbang validasi berbasis fisika optik <strong>Beer-Lambert Macenko</strong> ini memblokir
+                    citra non-histopatologi sebelum masuk ke <code>MobileViT-XS</code>.<br/>
+                    <em>Catatan Ilmiah:</em> Pemeriksaan ini memverifikasi karakteristik optik &amp; tekstur histopatologi H&amp;E secara umum;
+                    pemastian bahwa jaringan berasal khusus dari organ paru (bukan organ H&amp;E lain) tetap memerlukan verifikasi patolog.
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
     else:
         mac_res, mac_ms, mac_fb = macenko_cache
 
@@ -828,10 +933,11 @@ with tab1:
                     f"""
                     <div class="ui-card">
                         <div class="ui-card-title">📋 Identitas Citra Unggahan</div>
+                        <span class="gt-badge" style="background:#ECFDF5;color:#059669;border:1px solid #A7F3D0;">✓ Lolos Validasi Optik H&amp;E (6/6)</span>
                         <div style="font-size:0.82rem;color:#475569;margin-bottom:0.6rem;">
-                            Citra diunggah secara mandiri, sehingga label kebenaran (<em>Ground Truth</em>) tidak diketahui.
+                            Citra memenuhi karakteristik pewarnaan H&amp;E <em>brightfield</em>. Karena diunggah mandiri, label kebenaran (<em>Ground Truth</em>) tidak diketahui.
                         </div>
-                        <div class="meta-row"><span class="meta-key">Sumber</span><span class="meta-val">Unggahan Pengguna</span></div>
+                        <div class="meta-row"><span class="meta-key">Sumber</span><span class="meta-val">Unggahan Pengguna (<code>{uploaded_name or '-'}</code>)</span></div>
                         <div class="meta-row"><span class="meta-key">Dimensi Asli</span><span class="meta-val">{pil_input.size[0]} × {pil_input.size[1]} px</span></div>
                         <div class="meta-row"><span class="meta-key">Masukan Model</span><span class="meta-val">224 × 224 px (RGB Bilinear)</span></div>
                         <div class="meta-row"><span class="meta-key">Label Asli</span><span class="meta-val">Tidak tersedia</span></div>
@@ -839,6 +945,9 @@ with tab1:
                     """,
                     unsafe_allow_html=True,
                 )
+                if upload_validation is not None:
+                    with st.expander("🔍 Lihat Rincian 6 Pemeriksaan Validasi H&E", expanded=False):
+                        st.markdown(render_validation_checklist(upload_validation), unsafe_allow_html=True)
 
             if mac_fb:
                 st.warning(
@@ -1041,6 +1150,11 @@ with tab2:
     st.markdown("### Bedah Visual Normalisasi Warna Macenko (`macenko_v4.1`)")
     if rgb_224 is None:
         st.info("👈 Silakan pilih atau unggah citra di sidebar kiri terlebih dahulu.")
+    elif is_upload_blocked:
+        st.warning(
+            "🚫 **Bedah Warna Macenko dinonaktifkan** karena citra yang diunggah tidak lolos gerbang validasi histopatologi H&E. "
+            "Silakan lihat rincian penyebab penolakan pada **Tab 1** atau unggah citra histopatologi H&E yang valid."
+        )
     else:
         mac_res, mac_ms, mac_fb = macenko_cache
         mask_overlay = macenko.render_mask_overlay(rgb_224, mac_res["mask"])
@@ -1537,6 +1651,11 @@ with tab4:
                     "Pelatihan (Training) vs Inferensi",
                     "<strong>Pelatihan</strong> adalah fase AI belajar dari ribuan foto di GPU (butuh waktu & cabang DANN aktif). <strong>Inferensi</strong> adalah fase AI langsung menebak 1 foto baru di aplikasi web ini.",
                     "Saat inferensi, cabang detektif domain DANN dilepas, sehingga kecepatan tebak DANN sama persis dengan Baseline (0 ms tambahan).",
+                ),
+                (
+                    "Gerbang Validasi Unggahan H&E",
+                    "Filter pra-inferensi 6 tahap (dimensi, cakupan jaringan, fisika optik Beer-Lambert Macenko, palet warna ungu–merah muda H&amp;E, pencahayaan <em>brightfield</em>, dan tekstur seluler) untuk memblokir citra non-histopatologi.",
+                    "Karena model <em>Softmax</em> 3 kelas selalu memaksa memilih ACA/SCC/Normal untuk foto apa pun, gerbang ini mencegah foto biasa (selfie, X-ray, tangkapan layar, dsb.) mendapat prediksi kanker palsu.",
                 ),
             ]
         )
